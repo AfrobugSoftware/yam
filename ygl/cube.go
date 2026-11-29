@@ -126,7 +126,7 @@ func CreateQuad() (dataV, dataI *bytes.Buffer) {
 	binary.Write(dataI, binary.NativeEndian, indices)
 	return
 }
-func CreateYPlaneQuad() (dataV, dataI *bytes.Buffer) {
+func CreateYPlaneQuad(color y3d.Vec4) (dataV, dataI *bytes.Buffer) {
 	dataV = &bytes.Buffer{}
 	dataI = &bytes.Buffer{}
 	verties := make([]y3d.PVertex, 0, 4)
@@ -139,25 +139,29 @@ func CreateYPlaneQuad() (dataV, dataI *bytes.Buffer) {
 			Pos: y3d.Vec3{
 				X: -1.00, Z: -1.00,
 			},
-			Norm: y3d.Vec3{Y: 1.0},
+			Norm:  y3d.Vec3{Y: 1.0},
+			Color: color,
 		},
 		y3d.PVertex{
 			Pos: y3d.Vec3{
 				X: -1.00, Z: 1.00,
 			},
-			Norm: y3d.Vec3{Y: 1.0},
+			Norm:  y3d.Vec3{Y: 1.0},
+			Color: color,
 		},
 		y3d.PVertex{
 			Pos: y3d.Vec3{
 				X: 1.00, Z: -1.00,
 			},
-			Norm: y3d.Vec3{Y: 1.0},
+			Color: color,
+			Norm:  y3d.Vec3{Y: 1.0},
 		},
 		y3d.PVertex{
 			Pos: y3d.Vec3{
 				X: 1.00, Z: 1.00,
 			},
-			Norm: y3d.Vec3{Y: 1.0},
+			Norm:  y3d.Vec3{Y: 1.0},
+			Color: color,
 		},
 	)
 	addr := unsafe.Pointer(reflect.ValueOf(verties).Index(0).UnsafeAddr())

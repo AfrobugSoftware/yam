@@ -60,6 +60,10 @@ func (m Mat4) MulVec3(v Vec3) Vec3 {
 	r := m.MulVec4(Vec4{v.X, v.Y, v.Z, 0})
 	return Vec3{X: r.X, Y: r.Y, Z: r.Z}
 }
+func (m Mat4) MulVec3W(v Vec3) Vec3 {
+	r := m.MulVec4(Vec4{v.X, v.Y, v.Z, 1})
+	return Vec3{X: r.X, Y: r.Y, Z: r.Z}
+}
 
 func (a Mat4) Mul(b Mat4) Mat4 {
 	var out Mat4
@@ -341,7 +345,7 @@ func RotationAxis(axis Vec3, angle float64) Mat4 {
 }
 
 func LookAt(eye, center, up Vec3) Mat4 {
-	dir := Normalize(Sub(center, eye))
+	dir := Normalize(Sub(eye, center))
 	vRight := Normalize(Cross(up, dir))
 	vUp := Cross(dir, vRight)
 
@@ -407,5 +411,18 @@ func Perspective(fovY, aspect, near, far float32) Mat4 {
 		0, f, 0, 0,
 		0, 0, -(far + near) / fmn, -1,
 		0, 0, (-2 * far * near) / fmn, 0,
+	}
+}
+
+func Ortho(left, right, top, bottom, near, far float32) Mat4 {
+	rml := right - left
+	tmb := bottom - top
+	fmn := far - near
+
+	return Mat4{
+		2 / rml, 0, 0, 0,
+		0, 2 / tmb, 0, 0,
+		0, 0, -2 / fmn, 0,
+		-(right + left) / rml, -(top + bottom) / tmb, -(far + near) / fmn, 1,
 	}
 }

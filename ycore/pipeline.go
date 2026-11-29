@@ -14,7 +14,7 @@ type Pipeline struct {
 	Program       uint32
 	DrawFunc      func(r *RenderManager, p *Pipeline, entites []ywd.EntityId)
 	ScreenProgram uint32
-	gBuffer       uint32
+	gBuffer       *GBuffer
 }
 
 type GBuffer struct {
@@ -27,7 +27,7 @@ type GBuffer struct {
 
 func NewPipeline(name PipelineType,
 	program uint32,
-	gbuffer uint32,
+	gbuffer *GBuffer,
 	drawFunc func(r *RenderManager, p *Pipeline, entites []ywd.EntityId)) *Pipeline {
 	return &Pipeline{
 		Name:     name,
@@ -38,7 +38,9 @@ func NewPipeline(name PipelineType,
 }
 
 func (g *GBuffer) Bind() {
-	gl.BindFramebuffer(gl.FRAMEBUFFER, g.gBuffer)
+	if g.gBuffer != 0 {
+		gl.BindFramebuffer(gl.FRAMEBUFFER, g.gBuffer)
+	}
 }
 
 func (g *GBuffer) Unbind() {
@@ -89,4 +91,12 @@ func (p *GBuffer) CreateGbuffer(width, height int32) error {
 	}
 	gl.BindFramebuffer(gl.FRAMEBUFFER, 0)
 	return nil
+}
+
+func (g *GBuffer) Destory() {
+	gl.DeleteFramebuffers(1, &g.gBuffer)
+	gl.DeleteTextures(1, &g.gNormal)
+	gl.DeleteTextures(1, &g.gPosition)
+	gl.DeleteTextures(1, &g.gAlbedoSpec)
+	gl.DeleteTextures(1, &g.gDepth)
 }

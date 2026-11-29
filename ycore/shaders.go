@@ -47,11 +47,27 @@ layout(std140, binding = 4) uniform vp {
 	mat4 view_proj;
 };
 
+struct light {
+	vec4 pos;
+	vec4 color;
+	float radius;
+	float inner_radius;
+	uint flag;
+};
+
+layout(std430,binding = 4) buffer render_parameters {
+	vec3 view_pos;
+	float game_time;
+	mat4 shadow_matrix;
+	light l[128];
+}render_params;
+
 out data {
 	vec3 pos;
 	vec3 normal;
 	vec2 tc;
 	vec4 color;
+	vec4 light_space_position;
 	flat uint prim_index;
 	flat uint draw_index;
 }vs_out;
@@ -77,6 +93,7 @@ void main() {
 	vs_out.tc = tc;
 	vs_out.draw_index = dInx;
 	vs_out.prim_index = primInx;
+	vs_out.light_space_position = render_params.shadow_matrix * vec4(vs_out.pos, 1.0);
 	gl_Position = view_proj * vec4(vs_out.pos, 1.0);
 };
 
@@ -89,6 +106,7 @@ in data {
 	vec3 normal;
 	vec2 tc;
 	vec4 color;
+	vec4 light_space_position;
 	flat uint prim_index;
 	flat uint draw_index;
 }fs_in;
@@ -143,8 +161,14 @@ layout(std430, binding = 5) buffer pbr_material_data_buffer {
 
 layout(location = 5) uniform sampler2D textures[32];
 
-vec4 shadow_factor() {
-	return vec4(1.0);
+float shadow_factor(vec4 light_pos, float bias) {
+	vec3 proj_coords = light_pos.xyz / light_pos.w;
+	proj_coords = proj_coords * 0.5 + 0.5;
+	//texture 0 is always the global shadow map
+	float closest_depth = texture(textures[0], proj_coords.xy).r;
+	float current_depth = proj_coords.z;
+	float shadow = (current_depth - 0.00025 > closest_depth ? 1.0 : 0.0);
+	return shadow;
 }
 
 vec4 calculate_bling_phong(int light_index, vec4 color) {
@@ -152,14 +176,18 @@ vec4 calculate_bling_phong(int light_index, vec4 color) {
 	vec3 view_direction = normalize(render_params.view_pos - fs_in.pos);
 	vec3 halfway_direction = normalize(light_direction + view_direction);
 	vec3 normal = normalize(fs_in.normal);
+	float bias = max(0.05 * (1.0 - dot(normal, light_direction)), 0.005);  
+	float shadow = shadow_factor(fs_in.light_space_position, bias);
 
-	float specular_factor = pow(max(dot(normal, halfway_direction), 0.0), material.emissive_shineness.w);
+	float specular_factor = pow(max(dot(normal, halfway_direction), 0.0), 64.0);
 	vec4 specular = render_params.l[light_index].color * specular_factor;
 
 	float diffuse_factor = max(dot(normal, light_direction), 0.0);
-	vec4 diffuse = render_params.l[light_index].color * color * diffuse_factor;
+	vec4 diffuse = render_params.l[light_index].color * diffuse_factor;
 	vec4 ambient = render_params.l[light_index].color * 0.025;
-	return (diffuse + specular + ambient);
+
+	vec4 lighting = (ambient + (1.0 - shadow) * (diffuse + specular)) * color; 
+	return lighting;
 }
 
 void main() {
@@ -168,7 +196,7 @@ void main() {
 		out_color = vec4(calculate_bling_phong(0, color).xyz, ors.data[fs_in.draw_index].alpha);
 		return;
 	} else if((ors.data[fs_in.draw_index].render_flag & (1 << 5)) != 0){
-	 	vec4 color = pbr_data.data[ors.data[fs_in.draw_index].base_pbr_mat_idx + fs_in.prim_index].base_color_factor;
+	 	vec4 color = vec4(0.5); //pbr_data.data[ors.data[fs_in.draw_index].base_pbr_mat_idx + fs_in.prim_index].base_color_factor;
 		out_color = vec4(calculate_bling_phong(0, color).xyz, ors.data[fs_in.draw_index].alpha);
 	}else {
 		out_color =  vec4(calculate_bling_phong(0, vec4(1.0)).xyz, ors.data[fs_in.draw_index].alpha);
@@ -179,6 +207,8 @@ void main() {
 	shadowVertexShader = `
 #version 430
 layout(location = 0) in vec3 pos;
+layout(location = 6) in uvec4 joints;
+layout(location = 7) in vec4 weights;
 layout(location = 10) in uint dInx;
 struct per_object_transform {
 	mat4 world;
@@ -188,11 +218,47 @@ struct per_object_transform {
 layout(std430, binding = 0) buffer matrix_ssbo {
     per_object_transform world[];
 };
+
+layout(std430, binding = 1) buffer joint_ssbo {
+	mat4 joints_mat[];
+};
+
+struct per_object_render_state {
+	float alpha;
+	uint render_flag;
+	uint tex1;
+	uint tex2;
+	uint tex3;
+	uint tex4;
+	uint base_joint_idx;
+	uint base_pbr_mat_idx;
+};
+
+layout(std430, binding = 2) buffer per_object_render_state_buffer {
+	per_object_render_state data[];
+}ors;
+
 layout(std140, binding = 4) uniform vp {
 	mat4 viewproj;
 };
+
+mat4 animatedMat() {
+	mat4 skin_mat = weights.x * joints_mat[ors.data[dInx].base_joint_idx+int(joints.x)] +
+		weights.y * joints_mat[ors.data[dInx].base_joint_idx+int(joints.y)] +
+		weights.z * joints_mat[ors.data[dInx].base_joint_idx+int(joints.z)] +
+		weights.w * joints_mat[ors.data[dInx].base_joint_idx+int(joints.w)];
+	return skin_mat;
+}
+
 void main() {
-	gl_Position = viewproj * world[dInx].world * vec4(pos, 1.0);
+	vec3 vpos;
+	if((ors.data[dInx].render_flag & (1 << 5)) != 0) {
+		mat4 skin_mat = animatedMat();
+		vpos = vec3(world[dInx].world * skin_mat * vec4(pos, 1.0));
+	}else {
+		vpos = vec3(world[dInx].world * vec4(pos, 1.0));
+	}
+	gl_Position = viewproj * world[dInx].world * vec4(vpos, 1.0);
 };
 	`
 	shadowFragmentShader = `
@@ -309,16 +375,19 @@ layout(std430,binding = 4) buffer render_parameters {
 
 out data{
 	vec3 pos;
+	vec4 light_space_position;
 	flat vec2 campos;
 }vs_out;
 uniform float grid_size = 100.0;
+layout(location = 2) uniform vec3 view_pos;
 void main() {
 	int index = indices[gl_VertexID];
 	vec3 pos = positions[index] * grid_size;
-	pos.x += render_params.view_pos.x;
-	pos.z += render_params.view_pos.z;
-	vs_out.campos = render_params.view_pos.xz;
+	pos.x += view_pos.x;
+	pos.z += view_pos.z;
+	vs_out.campos = view_pos.xz;
 	vs_out.pos = pos;
+	vs_out.light_space_position = render_params.shadow_matrix * vec4(vs_out.pos, 1.0);
 	gl_Position = viewproj * vec4(pos, 1.0);
 }	
 `
@@ -327,12 +396,39 @@ void main() {
 layout(location = 0) out vec4 out_color;
 in data {
 	vec3 pos;
+	vec4 light_space_position;
 	flat vec2 campos;
 }fs_in;
+
+struct light {
+	vec4 pos;
+	vec4 color;
+	float radius;
+	float inner_radius;
+	uint flag;
+};
+layout(std430,binding = 4) buffer render_parameters {
+	vec3 view_pos;
+	float game_time;
+	mat4 shadow_matrix;
+	light l[128];
+}render_params;
+
 uniform float min_pixels_between_cells = 2.0;
 uniform float cell_size = 0.025;
 uniform vec4  color_thin = vec4(0.5,0.5,0.5,1.0);
 uniform vec4  color_thick = vec4(0.0, 0.0,0.0,1.0);
+uniform sampler2D shadow_map;
+
+float shadow_factor(vec4 light_pos) {
+	vec3 proj_coords = light_pos.xyz / light_pos.w;
+	proj_coords = proj_coords * 0.5 + 0.5;
+	
+	float closest_depth = texture(shadow_map, proj_coords.xy).r;
+	float current_depth = proj_coords.z;
+	float shadow = (current_depth > closest_depth ? 1.0 : 0.0);
+	return shadow;
+}
 
 float log10(float x) {
 	return log(x)/log(10);
@@ -384,7 +480,8 @@ void main() {
 	float wl = length(fs_in.pos.xz - fs_in.campos) / grid_size;
 	float opacity_falloff = 1.0 - clamp(wl, 0.0, 1.0);
 	color.a *= opacity_falloff;
-	out_color = color;
+	float shadow = shadow_factor(fs_in.light_space_position);
+	out_color = color; //* (1.0 - shadow);
 
 }
 `

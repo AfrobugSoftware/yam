@@ -3,9 +3,7 @@ package ycore
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"reflect"
-	"strings"
 	"unsafe"
 	"yam/y3d"
 
@@ -500,6 +498,8 @@ func (v *VertexCache) Reset() {
 	v.NumOfInstances = 0
 	v.NumOfTags = 0
 	v.NumOfPbrMaterials = 0
+	v.Textures = v.Textures[:0]
+	v.Samplers = v.Samplers[:0]
 }
 
 func (v *VertexCache) Destroy() {
@@ -513,36 +513,4 @@ func (v *VertexCache) Destroy() {
 	gl.DeleteBuffers(1, &v.TagSSBO)
 	gl.DeleteBuffers(1, &v.PBRMaterialSSBO)
 	gl.DeleteVertexArrays(1, &v.Vao)
-}
-
-func (v *VertexCache) String() string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "Cache Id: %d\n", v.Id)
-	fmt.Fprintf(&b, "Vertex array object: %d\n", v.Vao)
-	fmt.Fprintf(&b, "Vertices buffer: %d\n", v.VertexVbo)
-	fmt.Fprintf(&b, "Index buffer : %d\n", v.IndexVbo)
-	fmt.Fprintf(&b, "Draw command buffer: %d\n", v.DrawCommandBo)
-	fmt.Fprintf(&b, "World matrix ssbo: %d\n", v.WorldMatrixSSBO)
-	fmt.Fprintf(&b, "Max vertices: %d\n", v.MaxVertices)
-	fmt.Fprintf(&b, "Max Indices: %d\n", v.MaxIndices)
-	fmt.Fprintf(&b, "Max Draw commands: %d\n", v.MaxDrawCommands)
-	fmt.Fprintf(&b, "Number of vertices in buffer: %d\n", v.NumVertics)
-	fmt.Fprintf(&b, "Number of indices in buffer: %d\n", v.NumIndices)
-	fmt.Fprintf(&b, "Number of draw commands in buffer: %d\n", v.NumDrawCommands)
-	fmt.Fprintf(&b, "Stride of vertex: %d\n", v.Stride)
-
-	b.WriteString("Vertex formats\n\n")
-	for _, vf := range v.Format {
-		fmt.Fprintf(&b, "\t\t%v\n", vf)
-	}
-
-	return b.String()
-}
-
-func (v *VertexFormat) String() string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "Component size: %d", v.ComponentSize)
-	fmt.Fprintf(&b, "Relative offset: %d", v.RelativeOffset)
-	fmt.Fprintf(&b, "Type: %d", v.Type)
-	return b.String()
 }

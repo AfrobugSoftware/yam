@@ -21,6 +21,7 @@ type TestApplication struct {
 	pickedEntity  ywd.EntityId
 	boxEnt        ywd.EntityId
 	sphereEnt     ywd.EntityId
+	light         ywd.EntityId
 	font          *yui.Font
 	useCam        bool
 	drag          *yphy.DragForce
@@ -30,7 +31,8 @@ type TestApplication struct {
 func (t *TestApplication) Startup(e *Engine) {
 	t.engine = e
 	t.useCam = true
-	t.camFront = y3d.UNIT_Z
+	t.camPostiion = y3d.Vec3{X: 0.04, Y: 9.73, Z: 15.90}
+	t.camFront = y3d.Vec3{X: -0.01, Y: 0.52, Z: 0.86}
 
 	//loading these things take so much memory, like 200mb worth
 	err := ycore.LoadGLTF("assets/gltf/BrainStem.glb",
@@ -57,14 +59,15 @@ func (t *TestApplication) Startup(e *Engine) {
 	// if err != nil {
 	// 	panic(err)
 	// }
+	t.CreateLight()
 	t.forceRegistry = yphy.NewForceRegistry()
-	t.camPostiion.Y = 1
 	t.yaw = float32(y3d.ToRadians(90))
-	t.camFront = y3d.Normalize(y3d.Vec3{
-		X: float32(math.Cos(float64(t.yaw)) * math.Cos(float64(t.pitch))),
-		Y: float32(math.Sin(float64(t.pitch))),
-		Z: float32(math.Sin(float64(t.yaw)) * math.Cos(float64(t.pitch))),
-	})
+	//t.camPostiion.Y = 1
+	// t.camFront = y3d.Normalize(y3d.Vec3{
+	// 	X: float32(math.Cos(float64(t.yaw)) * math.Cos(float64(t.pitch))),
+	// 	Y: float32(math.Sin(float64(t.pitch))),
+	// 	Z: float32(math.Sin(float64(t.yaw)) * math.Cos(float64(t.pitch))),
+	// })
 	t.font = yui.NewFont(12, t.engine.RenderManager.PixelPerInch,
 		"assets/fonts/Mina-Regular.ttf")
 	//t.TestUI() // test ui
@@ -176,11 +179,16 @@ func (t *TestApplication) LevelTest() {
 	ycore.AddEntityMoveData(t.engine.Level.World, ent4, y3d.Vec3{X: 5, Z: 10, Y: 5.0}, y3d.IdenQuat())
 
 	v, i := ygl.CreateSphere(64, 36, 1.0)
+	vm := t.engine.RenderManager.VertextManager
+	format := vm.Formats[ycore.VPNTC]
+	stride := vm.Strides[ycore.VPNTC]
+	sphereColider := yphy.BoundSphere(int(stride), int(format[0].RelativeOffset), v, i)
 	err := ycore.AddEntityRenderableData(t.engine.Level.World, ent,
 		ycore.VPNTC, y3d.Vec3{X: 1.0, Y: 1.0, Z: 1.0}, v, i, nil, t.engine.RenderManager.VertextManager)
 	if err != nil {
 		panic(err)
 	}
+	w.AddComponent(ent, ywd.ColliderComponent, sphereColider)
 	t.sphereEnt = ent
 	v2, i2 := ygl.CreateCube()
 	err = ycore.AddEntityRenderableData(t.engine.Level.World, ent3,
@@ -214,6 +222,7 @@ func (t *TestApplication) LevelTest() {
 	ycore.AddEntityAsInstance(w, ent3, ie2)
 	ycore.AddEntityAsInstance(w, ent3, ie3)
 	t.boxEnt = ent3
+	t.CreateGroundPlane()
 }
 
 func (t *TestApplication) Update(deltaTime float64) {
@@ -229,7 +238,55 @@ func (t *TestApplication) Update(deltaTime float64) {
 	t.ShotBullet()
 	t.forceRegistry.Update(t.engine.RenderManager.World,
 		float32(deltaTime))
+	t.UpdateLight(float32(deltaTime))
 	t.UpdateCamera()
+}
+
+func (t *TestApplication) UpdateLight(dt float32) {
+	im := t.engine.InputManager
+	w := t.engine.RenderManager.World
+	speed := 10
+	l := w.GetComponent(t.light, ywd.LightComponent).(y3d.Light)
+	pos := y3d.Vec3{X: l.Pos.X, Y: l.Pos.Y, Z: l.Pos.Z}
+	if im.GetKeyState(sdl.SCANCODE_1) == ycore.BUTTON_PRESSED || im.GetKeyState(sdl.SCANCODE_1) == ycore.BUTTON_HELD {
+		pos = pos.AddScale(y3d.UNIT_Y, float32(speed)*dt)
+	}
+	if im.GetKeyState(sdl.SCANCODE_2) == ycore.BUTTON_PRESSED || im.GetKeyState(sdl.SCANCODE_2) == ycore.BUTTON_HELD {
+		pos = pos.AddScale(y3d.UNIT_Y, float32(-speed)*dt)
+	}
+	if im.GetKeyState(sdl.SCANCODE_3) == ycore.BUTTON_PRESSED || im.GetKeyState(sdl.SCANCODE_3) == ycore.BUTTON_HELD {
+		pos = pos.AddScale(y3d.UNIT_X, float32(speed)*dt)
+	}
+	if im.GetKeyState(sdl.SCANCODE_4) == ycore.BUTTON_PRESSED || im.GetKeyState(sdl.SCANCODE_4) == ycore.BUTTON_HELD {
+		pos = pos.AddScale(y3d.UNIT_X, float32(-speed)*dt)
+	}
+	if im.GetKeyState(sdl.SCANCODE_5) == ycore.BUTTON_PRESSED || im.GetKeyState(sdl.SCANCODE_5) == ycore.BUTTON_HELD {
+		pos = pos.AddScale(y3d.UNIT_Z, float32(speed)*dt)
+	}
+	if im.GetKeyState(sdl.SCANCODE_6) == ycore.BUTTON_PRESSED || im.GetKeyState(sdl.SCANCODE_6) == ycore.BUTTON_HELD {
+		pos = pos.AddScale(y3d.UNIT_Z, float32(-speed)*dt)
+	}
+	l.Pos = y3d.Vec4{X: pos.X, Y: pos.Y, Z: pos.Z, W: 1.0}
+	w.SetComponent(t.light, ywd.LightComponent, l)
+}
+
+func (t *TestApplication) CreateLight() {
+	l := y3d.Light{
+		Pos: y3d.Vec4{
+			X: -2.0,
+			Y: 10.0,
+			Z: -4.0,
+			W: 0.0},
+		Color: y3d.Vec4{
+			X: 1.0,
+			Y: 1.0,
+			Z: 1.0,
+			W: 1.0,
+		},
+	}
+	w := t.engine.RenderManager.World
+	t.light = w.NewEntity()
+	w.AddComponent(t.light, ywd.LightComponent, l)
 }
 
 func (t *TestApplication) ProcessInput(deltaTime float32) {
@@ -306,7 +363,17 @@ func (t *TestApplication) ProcessInput(deltaTime float32) {
 func (t *TestApplication) CreateGroundPlane() {
 	w := t.engine.Level.World
 	ie1 := w.NewEntity()
-	w.AddComponent(ie1, ywd.PositionComponent, y3d.ZEROV3)
+	v, i := ygl.CreateYPlaneQuad(y3d.Vec4{X: 0.5, Y: 0.5, Z: 0.5, W: 1.0})
+	err := ycore.AddEntityRenderableData(t.engine.Level.World, ie1,
+		ycore.VPNTC,
+		y3d.Vec3{X: 10.0, Y: 1.0, Z: 10.0}, v, i, nil,
+		t.engine.RenderManager.VertextManager)
+	if err != nil {
+		panic(err)
+	}
+	w.AddComponent(ie1, ywd.MoveComponent, &ycore.Move{})
+	w.AddComponent(ie1, ywd.TransformComponent, ycore.NewTransform())
+	w.AddComponent(ie1, ywd.PositionComponent, y3d.Vec3{Y: 1})
 	w.AddComponent(ie1, ywd.OrientationComponent, y3d.IdenQuat())
 	w.AddComponent(ie1, ywd.VelocityComponent, y3d.Vec3{})
 	w.AddComponent(ie1, ywd.InverseMassComponent, float32(0.0))
@@ -350,7 +417,9 @@ func (t *TestApplication) AddSphere() {
 		ie1 := w.NewEntity()
 		w.AddComponent(ie1, ywd.TransformComponent, ycore.NewTransform())
 		ycore.AddEntityAsInstance(w, t.sphereEnt, ie1)
+		c := w.GetComponent(t.sphereEnt, ywd.ColliderComponent).(yphy.Collider)
 		w.AddComponent(ie1, ywd.PositionComponent, o.O)
+		w.AddComponent(ie1, ywd.ColliderComponent, c)
 		w.AddComponent(ie1, ywd.OrientationComponent, y3d.IdenQuat())
 		w.AddComponent(ie1, ywd.ScaleComponent, y3d.Vec3{X: 0.25, Y: 0.25, Z: 0.25})
 		w.AddComponent(ie1, ywd.VelocityComponent, y3d.Smul(o.D, 15))
@@ -412,7 +481,7 @@ func (t *TestApplication) UpdatePickedEntity() {
 	im := t.engine.InputManager
 	w := t.engine.Level.World
 	m := w.GetComponent(t.pickedEntity, ywd.MoveComponent).(*ycore.Move)
-	speed := float32(10)
+	speed := float32(5)
 	m.ForwardSpeed = 0
 	if im.GetKeyState(sdl.SCANCODE_W) == ycore.BUTTON_PRESSED || im.GetKeyState(sdl.SCANCODE_W) == ycore.BUTTON_HELD {
 		m.ForwardSpeed = speed
@@ -464,6 +533,9 @@ func (t *TestApplication) UpdateCamera() {
 		-y3d.Dot(vRight, eye), -y3d.Dot(vUp, eye), -y3d.Dot(dir, eye), 1,
 	}
 	t.camUp = vUp
+
+	//fmt.Printf("pos: %v\n", t.camPostiion)
+	//fmt.Printf("dir: %v\n", dir)
 }
 
 func (t *TestApplication) Shutdown() {}

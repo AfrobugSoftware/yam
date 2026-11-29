@@ -65,8 +65,8 @@ const (
 
 // SHADOW RESOLUTION
 const (
-	SHADOW_WIDTH  = 1024
-	SHADOW_HEIGHT = 1024
+	SHADOW_WIDTH  = 2048
+	SHADOW_HEIGHT = 2048
 )
 
 type RenderParameters struct {
@@ -99,8 +99,8 @@ type RenderManager struct {
 	ProjP              [4]y3d.Mat4
 	ProjO              [4]y3d.Mat4
 	ViewProj           y3d.Mat4
-	Near               float32
-	Far                float32
+	Near               [4]float32
+	Far                [4]float32
 	Width              int
 	Height             int
 	Fov                [4]float32
@@ -148,6 +148,7 @@ type RenderManager struct {
 	testMaterialUbo    uint32
 	lineprogram        uint32
 	RenderParams       RenderParameters
+	Lights             []y3d.Light
 	lightSphere        int
 	numLight           int
 	viewubo            uint32
@@ -210,6 +211,7 @@ func NewRenderManager(window *sdl.Window, width, height int) *RenderManager {
 		Stage:          -1,
 		EnablePicking:  true,
 		DrawDebugLines: true,
+		Lights:         make([]y3d.Light, 0),
 		Pipelines:      make(map[PipelineType]*Pipeline),
 	}
 	context, err := window.GLCreateContext()
@@ -239,25 +241,40 @@ func NewRenderManager(window *sdl.Window, width, height int) *RenderManager {
 	}
 	rm.ShaderManager = NewShaderManager()
 	rm.CreateDefaultShader()
-	rm.SetClippingPlanes(0.1, 1000.0)
 	fbW, fbH := window.GLGetDrawableSize()
+	rm.Far[DEFAULT_STAGE] = 1000.0
+	rm.Near[DEFAULT_STAGE] = 0.1
 	rm.InitStage(DEFAULT_STAGE, y3d.Rect{
 		X:      0,
 		Y:      0,
 		Height: int(fbH),
 		Width:  int(fbW),
 	},
+		y3d.Rect{
+			X:      10,
+			Width:  10,
+			Y:      10,
+			Height: 10,
+		},
 		float32(y3d.ToRadians(45)),
 	)
 	rm.Width = int(fbW)
 	rm.Height = int(fbH)
 
+	rm.Far[SHADOW_STAGE] = 1000.5
+	rm.Near[SHADOW_STAGE] = 0.1
 	rm.InitStage(SHADOW_STAGE, y3d.Rect{
 		X:      0,
 		Y:      0,
-		Height: int(SHADOW_HEIGHT),
-		Width:  int(SHADOW_WIDTH),
+		Width:  SHADOW_WIDTH,
+		Height: SHADOW_HEIGHT,
 	},
+		y3d.Rect{
+			X:      10,
+			Width:  10,
+			Y:      10,
+			Height: 10,
+		},
 		float32(y3d.ToRadians(45)))
 	err = yui.Setup()
 	if err != nil {
@@ -285,24 +302,7 @@ func NewRenderManager(window *sdl.Window, width, height int) *RenderManager {
 	if err != nil {
 		panic(err)
 	}
-	l := y3d.Light{
-		Pos: y3d.Vec4{
-			X: -2.0,
-			Y: 400.0,
-			Z: -1.0,
-			W: 1.0},
-		Color: y3d.Vec4{
-			X: 1.0,
-			Y: 1.0,
-			Z: 1.0,
-			W: 1.0,
-		},
-	}
-	rm.View3D[SHADOW_STAGE] = y3d.LookAt(y3d.Vec3{
-		X: 0.0,
-		Y: 400.0,
-		Z: 1.0}, y3d.Vec3{}, y3d.UNIT_Y)
-	rm.AddLight(l)
+
 	rm.SetupGrid()
 
 	gl.CreateBuffers(1, &ssbo)
@@ -417,6 +417,10 @@ func (r *RenderManager) CreateShadowBuffer() error {
 		SHADOW_WIDTH, SHADOW_HEIGHT)
 	gl.TextureParameteri(r.shadowMap, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
 	gl.TextureParameteri(r.shadowMap, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+	gl.TextureParameteri(r.shadowMap, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_BORDER)
+	gl.TextureParameteri(r.shadowMap, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_BORDER)
+	borderColor := [4]float32{1.0, 1.0, 1.0, 1.0}
+	gl.TextureParameterfv(r.shadowMap, gl.TEXTURE_BORDER_COLOR, &borderColor[0])
 	gl.FramebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT,
 		gl.TEXTURE_2D, r.shadowMap, 0)
 	gl.DrawBuffer(gl.NONE)
@@ -434,24 +438,29 @@ func (r *RenderManager) SetupGrid() {
 }
 
 func (l *RenderManager) AddLight(light y3d.Light) {
-	if l.numLight >= MAX_LIGHTS {
+	if len(l.Lights) >= MAX_LIGHTS {
 		return
 	}
-	l.RenderParams.Lights[l.numLight] = light
-	l.numLight++
+	l.Lights = append(l.Lights, light)
 }
 
-func (r *RenderManager) LoadRenderParameters() {
-	view3d := r.View3D[r.Stage]
+func (r *RenderManager) GetCameraPosition(stage int) y3d.Vec3 {
+	view3d := r.View3D[stage]
 	tx, ty, tz := view3d[12], view3d[13], view3d[14]
+	//fmt.Printf("tx: %.2f, ty: %.2f tz: %.2f\n", tx, ty, tz)
 	camX := -(view3d[0]*tx + view3d[1]*ty + view3d[2]*tz)
 	camY := -(view3d[4]*tx + view3d[5]*ty + view3d[6]*tz)
 	camZ := -(view3d[8]*tx + view3d[9]*ty + view3d[10]*tz)
-	r.RenderParams.ViewPos = y3d.Vec3{
+	return y3d.Vec3{
 		X: camX,
 		Y: camY,
 		Z: camZ,
 	}
+}
+
+func (r *RenderManager) LoadRenderParameters(viewPos y3d.Vec3) {
+	r.RenderParams.ViewPos = viewPos
+	copy(r.RenderParams.Lights[:], r.Lights)
 	rp := r.RenderParams
 	ptr := unsafe.Pointer(&rp)
 	size := unsafe.Sizeof(RenderParameters{})
@@ -475,44 +484,6 @@ func (r *RenderManager) DestroyFrameBuffer() {
 	gl.DeleteTextures(1, &r.gDepth)
 	gl.DeleteTextures(1, &r.shadowMap)
 	gl.DeleteTextures(1, &r.pickTexture)
-}
-
-func (r *RenderManager) SetClippingPlanes(near, far float32) {
-	if near > far {
-		near = far
-		far = near + 1
-	}
-	if near <= 0.0 {
-		near = 0.01
-	}
-	if far <= 1.0 {
-		far = 1.00
-	}
-	r.Near = near
-	r.Far = far
-	//r.Prepare2D()
-
-	Q := 1.0 / (r.Far - r.Near)
-	X := -Q * r.Near
-	r.ProjO[0][10] = Q
-	r.ProjO[1][10] = Q
-	r.ProjO[2][10] = Q
-	r.ProjO[3][10] = Q
-	r.ProjO[0][14] = X
-	r.ProjO[1][14] = X
-	r.ProjO[2][14] = X
-	r.ProjO[3][14] = X
-
-	Q *= r.Far
-	X = -Q * r.Near
-	r.ProjP[0][10] = Q
-	r.ProjP[1][10] = Q
-	r.ProjP[2][10] = Q
-	r.ProjP[3][10] = Q
-	r.ProjP[0][14] = X
-	r.ProjP[1][14] = X
-	r.ProjP[2][14] = X
-	r.ProjP[3][14] = X
 }
 
 func (r *RenderManager) Prepare2D(width, height, near, far float32) {
@@ -565,21 +536,17 @@ func (r *RenderManager) SetStage(mode int, stage int) {
 	r.CalcViewProj()
 }
 
-func (r *RenderManager) InitStage(stage int, viewport y3d.Rect, fov float32) {
+func (r *RenderManager) InitStage(stage int, viewport, orthoPort y3d.Rect, fov float32) {
 	if stage < 0 || stage >= 4 {
 		stage = 0
 	}
 	r.ViewPort[stage] = viewport
 	r.Fov[stage] = fov
 	r.AspectRatio[stage] = float32(viewport.Width) / float32(viewport.Height)
-	r.ProjP[stage] = y3d.Perspective(fov, r.AspectRatio[stage], r.Near, r.Far)
-	r.ProjO[stage] = y3d.Identity
-
-	r.ProjO[stage][0] = 2 / float32(viewport.Width)
-	r.ProjO[stage][5] = 2 / float32(viewport.Height)
-	r.ProjO[stage][10] = 1.0 / (r.Far - r.Near)
-	r.ProjO[stage][11] = -r.Near * (1.0 / (r.Far - r.Near))
-	r.ProjO[stage][15] = 1.0
+	r.ProjP[stage] = y3d.Perspective(fov, r.AspectRatio[stage], r.Near[stage], r.Far[stage])
+	r.ProjO[stage] = y3d.Ortho(-float32(orthoPort.X),
+		float32(orthoPort.Width), -float32(orthoPort.Y), float32(orthoPort.Height),
+		r.Near[stage], r.Far[stage])
 }
 
 func (r *RenderManager) Transfrom3Dto2D(pos y3d.Vec3) y3d.Vec2 {
@@ -616,7 +583,7 @@ func (r *RenderManager) DragObject(entity ywd.EntityId, pos y3d.Vec2) {
 		W: 1.0,
 	}
 	InvProj := r.ProjP[r.Stage]
-	(&InvProj).Invert()
+	InvProj.Invert()
 	ray_eye := InvProj.MulVec4(ray_clip)
 	w := r.World
 	position := w.GetComponent(entity, ywd.PositionComponent).(y3d.Vec3)
@@ -795,23 +762,29 @@ func (r *RenderManager) CreateDefaultShader() {
 }
 
 func (r *RenderManager) ShadowPhase() {
+	r.CreateLightViewForShadow()
 	r.SetStage(MODE_3D_ORTHO, SHADOW_STAGE)
 	gl.BindFramebuffer(gl.FRAMEBUFFER, r.shadowbuffer)
 	gl.Clear(gl.DEPTH_BUFFER_BIT)
-	r.LoadRenderParameters()
+	r.LoadRenderParameters(r.GetCameraPosition(SHADOW_STAGE))
 	gl.BindBufferBase(gl.UNIFORM_BUFFER, VIEW_PROJ_BINDING, r.viewubo)
 	gl.UseProgram(r.shadowProgram)
 	gl.Enable(gl.CULL_FACE)
 	gl.CullFace(gl.FRONT)
+	gl.Enable(gl.DEPTH_TEST)
+	gl.DepthFunc(gl.LESS)
 	r.Render()
 	gl.Disable(gl.CULL_FACE)
 	r.RenderParams.shadowMatrix = r.ViewProj
+	//fmt.Println(r.RenderParams.shadowMatrix)
 }
 
 func (r *RenderManager) EntitiesRenderPhase() {
 	gl.BindFramebuffer(gl.FRAMEBUFFER, 0)
 	r.SetStage(MODE_3D_PERSPECTIVE, DEFAULT_STAGE)
-	r.LoadRenderParameters()
+	pos := r.GetCameraPosition(DEFAULT_STAGE)
+	//fmt.Println(pos)
+	r.LoadRenderParameters(pos)
 	gl.BindBufferBase(gl.UNIFORM_BUFFER, VIEW_PROJ_BINDING, r.viewubo)
 	gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, RENDER_PARAMS_BINDING, r.renderParamsSSBO)
 	gl.BindBufferBase(gl.UNIFORM_BUFFER, MATERIAL_UBO_BINDING, r.testMaterialUbo)
@@ -834,6 +807,7 @@ func (r *RenderManager) EntitiesRenderPhase() {
 }
 
 func (r *RenderManager) Draw() {
+	r.GetLightsFromWorld()
 	r.ShadowPhase()
 	if r.EnablePicking {
 		r.PickPhase()
@@ -845,7 +819,7 @@ func (r *RenderManager) Draw() {
 func (r *RenderManager) PickPhase() {
 	gl.BindFramebuffer(gl.DRAW_FRAMEBUFFER, r.pickBuffer)
 	r.SetStage(MODE_3D_PERSPECTIVE, DEFAULT_STAGE)
-	r.LoadRenderParameters()
+	r.LoadRenderParameters(r.GetCameraPosition(DEFAULT_STAGE))
 	gl.BindBufferBase(gl.UNIFORM_BUFFER, VIEW_PROJ_BINDING, r.viewubo)
 	gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, RENDER_PARAMS_BINDING, r.renderParamsSSBO)
 	zero := [4]uint32{}
@@ -855,10 +829,17 @@ func (r *RenderManager) PickPhase() {
 	gl.UseProgram(r.pickProgram)
 	gl.Enable(gl.DEPTH_TEST)
 	gl.DepthFunc(gl.LESS)
-	gl.Enable(gl.CULL_FACE)
-	gl.CullFace(gl.BACK)
+	gl.Disable(gl.CULL_FACE)
 	gl.Disable(gl.BLEND)
-	r.Render()
+	//gl.CullFace(gl.FRONT)
+	entities := r.World.Query(
+		ywd.RenderableComponent,
+		ywd.BoundingBoxComponent)
+	r.RenderEntities(true, entities)
+	err := r.VertextManager.ForceRenderAll()
+	if err != nil {
+		log.Println(err)
+	}
 }
 
 // hmmm
@@ -895,6 +876,9 @@ func (r *RenderManager) RenderGrid() {
 	gl.BlendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
 	gl.UseProgram(r.gridProgram)
 	gl.BindVertexArray(r.gridVao)
+	camPos := r.GetCameraPosition(DEFAULT_STAGE)
+	cp := unsafe.Slice((*float32)(unsafe.Pointer(&camPos)), 3)
+	gl.Uniform3fv(2, 1, &cp[0])
 	gl.DrawArrays(gl.TRIANGLES, 0, 6)
 }
 
@@ -991,12 +975,18 @@ func (r *RenderManager) CopyDepthToDefault() {
 
 func (r *RenderManager) Resize() {
 	fbW, fbH := r.Window.GLGetDrawableSize()
-	r.InitStage(0, y3d.Rect{
+	r.InitStage(DEFAULT_STAGE, y3d.Rect{
 		X:      0,
 		Y:      0,
 		Height: int(fbH),
 		Width:  int(fbW),
 	},
+		y3d.Rect{
+			X:      10,
+			Width:  10,
+			Y:      10,
+			Height: 10,
+		},
 		float32(y3d.ToRadians(45)),
 	)
 	r.Width = int(fbW)
@@ -1151,6 +1141,27 @@ func (r *RenderManager) GetFrustumPlanes() []y3d.Vec4 {
 	ret[5] = y3d.SubV4(vs[3], vs[2]) //far
 
 	return ret
+}
+
+func (r *RenderManager) CreateLightViewForShadow() {
+	if len(r.Lights) == 0 {
+		r.View3D[SHADOW_STAGE] = y3d.Identity
+		return
+	}
+	l := r.Lights[0] //for now just the 0 index
+	r.View3D[SHADOW_STAGE] = y3d.LookAt(y3d.Vec3{
+		X: l.Pos.X,
+		Y: l.Pos.Y,
+		Z: l.Pos.Z}, y3d.Vec3{Z: 0}, y3d.UNIT_Y)
+}
+
+func (r *RenderManager) GetLightsFromWorld() {
+	lights := r.World.Query(ywd.LightComponent)
+	r.Lights = r.Lights[:0] //clear the buffer
+	for _, e := range lights {
+		light := r.World.GetComponent(e, ywd.LightComponent).(y3d.Light)
+		r.AddLight(light)
+	}
 }
 
 func (r *RenderManager) RenderEntities(cull bool, entities []ywd.EntityId) {

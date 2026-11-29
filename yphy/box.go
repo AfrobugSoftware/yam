@@ -37,6 +37,22 @@ func (b Box) Transform(m y3d.Mat4) Collider {
 	return b
 }
 
+func (b Box) TransformScale(p, s y3d.Vec3) Box {
+	m := y3d.Mat4{
+		s.X, 0, 0, 0,
+		0, s.Y, 0, 0,
+		0, 0, s.Z, 0,
+		p.X, p.Y, p.Z, 1,
+	}
+	max := m.MulVec3W(b.Local.Max)
+	min := m.MulVec3W(b.Local.Min)
+	b.World = y3d.AABB{
+		Min: min,
+		Max: max,
+	}
+	return b
+}
+
 func (b Box) GetColliderType() ColliderType {
 	return COLLIDER_AABB
 }
