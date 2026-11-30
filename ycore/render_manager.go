@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"reflect"
 	"strings"
 	"unsafe"
@@ -789,6 +790,35 @@ func (r *RenderManager) ShadowPhase() {
 	//gl.Disable(gl.CULL_FACE)
 	r.RenderParams.shadowMatrix = r.ViewProj
 	//fmt.Println(r.RenderParams.shadowMatrix)
+}
+
+func (r *RenderManager) GetConnersOfView() []y3d.Vec3 {
+	near := r.Near[DEFAULT_STAGE]
+	far := r.Far[DEFAULT_STAGE]
+	fov := r.Fov[DEFAULT_STAGE]
+	aspect := r.AspectRatio[DEFAULT_STAGE]
+
+	tanHalf := float32(math.Tan(float64(fov / 2)))
+
+	yTop := near * tanHalf
+	yBottom := -yTop
+	xTop := yTop * aspect
+	xBottom := -xTop
+	fyTop := far * tanHalf
+	fyBottom := -fyTop
+	fxTop := fyTop * aspect
+	fxBottom := -fxTop
+
+	return []y3d.Vec3{
+		{X: xBottom, Y: yBottom, Z: -near},
+		{X: xTop, Y: yBottom, Z: -near},
+		{X: xTop, Y: yTop, Z: -near},
+		{X: xBottom, Y: yTop, Z: -near},
+		{X: fxBottom, Y: fyBottom, Z: -far},
+		{X: fxTop, Y: fyBottom, Z: -far},
+		{X: fxTop, Y: fyTop, Z: -far},
+		{X: fxBottom, Y: fyTop, Z: -far},
+	}
 }
 
 func (r *RenderManager) EntitiesRenderPhase() {
