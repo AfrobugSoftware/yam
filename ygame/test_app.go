@@ -274,7 +274,7 @@ func (t *TestApplication) CreateLight() {
 	l := y3d.Light{
 		Pos: y3d.Vec4{
 			X: -2.0,
-			Y: 10.0,
+			Y: 100.0,
 			Z: -4.0,
 			W: 0.0},
 		Color: y3d.Vec4{

@@ -773,9 +773,11 @@ func (r *RenderManager) ShadowPhase() {
 	gl.BindBufferBase(gl.UNIFORM_BUFFER, VIEW_PROJ_BINDING, r.viewubo)
 	gl.UseProgram(r.shadowProgram)
 	gl.Enable(gl.CULL_FACE)
-	gl.CullFace(gl.FRONT)
 	gl.Enable(gl.DEPTH_TEST)
+	gl.Enable(gl.POLYGON_OFFSET_FILL)
 	gl.DepthFunc(gl.LESS)
+	gl.PolygonOffset(1.0, 1.0)
+	gl.CullFace(gl.FRONT)
 	entities := r.World.Query(
 		ywd.RenderableComponent,
 		ywd.BoundingBoxComponent)
@@ -784,7 +786,7 @@ func (r *RenderManager) ShadowPhase() {
 	if err != nil {
 		log.Println(err)
 	}
-	gl.Disable(gl.CULL_FACE)
+	//gl.Disable(gl.CULL_FACE)
 	r.RenderParams.shadowMatrix = r.ViewProj
 	//fmt.Println(r.RenderParams.shadowMatrix)
 }
