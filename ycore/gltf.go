@@ -617,7 +617,7 @@ func ProcessNode(world *ywd.World, node *gltf.Node,
 
 		position := y3d.Vec3{
 			X: float32(0),
-			Y: float32(2),
+			Y: float32(1),
 			Z: float32(-3),
 		}
 		rotation := y3d.Quaternion{

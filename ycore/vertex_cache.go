@@ -94,6 +94,7 @@ type VertexCache struct {
 	Textures          []uint32
 	Samplers          []int32
 	Units             int32
+	ShadowMap         uint32
 	Format            []VertexFormat
 	SkinManager       *TextureManager
 	VManager          *VertexCacheManager
@@ -205,7 +206,7 @@ func NewVertexCache(
 		Format:          format,
 		Textures:        make([]uint32, 0, uints),
 		Samplers:        make([]int32, 0, uints),
-		Units:           uints,
+		Units:           14, //uints,
 	}
 
 }
@@ -451,11 +452,17 @@ func (v *VertexCache) AddTexture(texId uint32) (int, error) {
 }
 
 func (v *VertexCache) BindTextures() {
+	if v.ShadowMap != 0 {
+		gl.BindTextureUnit(SHADOWMAP_UNIT_BINING, v.ShadowMap)
+	}
+	if len(v.Textures) == 0 {
+		return
+	}
 	for i, t := range v.Textures {
 		v.Samplers = append(v.Samplers, int32(i))
 		gl.BindTextureUnit(uint32(i), t)
 	}
-	gl.Uniform1iv(TEXTURE_UNITS_BINDING, int32(len(v.Samplers)), &v.Samplers[0])
+	gl.Uniform1iv(TEXTURE_UNITS_LOCATION, int32(len(v.Samplers)), &v.Samplers[0])
 }
 
 func (v *VertexCache) DrawCache() {
@@ -488,6 +495,7 @@ func (v *VertexCache) DrawCache() {
 		v.NumOfPbrMaterials = 0
 		v.Textures = v.Textures[:0]
 		v.Samplers = v.Samplers[:0]
+		v.ShadowMap = 0
 	}
 }
 

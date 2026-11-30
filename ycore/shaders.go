@@ -159,16 +159,20 @@ layout(std430, binding = 5) buffer pbr_material_data_buffer {
 	pbr_material_data data[];
 }pbr_data;
 
-layout(location = 5) uniform sampler2D textures[32];
+layout(location = 5) uniform sampler2D textures[14]; //only 14 slots
+layout(binding = 15) uniform sampler2DShadow shadow_map;
 
 float shadow_factor(vec4 light_pos, float bias) {
-	vec3 proj_coords = light_pos.xyz / light_pos.w;
-	proj_coords = proj_coords * 0.5 + 0.5;
-	//texture 0 is always the global shadow map
-	float closest_depth = texture(textures[0], proj_coords.xy).r;
-	float current_depth = proj_coords.z;
-	float shadow = (current_depth - bias > closest_depth ? 1.0 : 0.0);
-	return shadow;
+	vec3 p = light_pos.xyz / light_pos.w;
+	p = p * 0.5 + 0.5;
+	if (p.z > 1.0) return 0.0;
+
+	vec2 texel = 1.0 / vec2(textureSize(shadow_map, 0));
+	float lit = 0.0;
+	for (int x = -1; x <= 1; ++x)
+		for (int y = -1; y <= 1; ++y)
+			lit += texture(shadow_map, vec3(p.xy + vec2(x, y) * texel, p.z - bias));
+	return 1.0 - lit / 9.0;
 }
 
 vec4 calculate_bling_phong(int light_index, vec4 color) {
@@ -186,7 +190,7 @@ vec4 calculate_bling_phong(int light_index, vec4 color) {
 	vec4 diffuse = render_params.l[light_index].color * diffuse_factor;
 	vec4 ambient = render_params.l[light_index].color * 0.025;
 
-	vec4 lighting = (ambient + (1.0 - shadow) * (diffuse + specular)) * color; 
+	vec4 lighting = ((1.0 - shadow) * (diffuse + specular)) * color; 
 	return lighting;
 }
 
@@ -251,14 +255,14 @@ mat4 animatedMat() {
 }
 
 void main() {
-	vec3 vpos;
+	vec4 vpos;
 	if((ors.data[dInx].render_flag & (1 << 5)) != 0) {
 		mat4 skin_mat = animatedMat();
-		vpos = vec3(world[dInx].world * skin_mat * vec4(pos, 1.0));
+		vpos = world[dInx].world * skin_mat * vec4(pos, 1.0);
 	}else {
-		vpos = vec3(world[dInx].world * vec4(pos, 1.0));
+		vpos = world[dInx].world * vec4(pos, 1.0);
 	}
-	gl_Position = viewproj * world[dInx].world * vec4(vpos, 1.0);
+	gl_Position = viewproj * world[dInx].world * vpos;
 };
 	`
 	shadowFragmentShader = `

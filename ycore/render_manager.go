@@ -34,7 +34,8 @@ const (
 	PRIMITIVE_ID_BINDING     = 11
 )
 
-const TEXTURE_UNITS_BINDING = 5
+const TEXTURE_UNITS_LOCATION = 5
+const SHADOWMAP_UNIT_BINING = 15
 
 // UBO
 const (
@@ -413,10 +414,12 @@ func (r *RenderManager) CreateShadowBuffer() error {
 	gl.BindFramebuffer(gl.FRAMEBUFFER, r.shadowbuffer)
 
 	gl.CreateTextures(gl.TEXTURE_2D, 1, &r.shadowMap)
-	gl.TextureStorage2D(r.shadowMap, 1, gl.DEPTH_COMPONENT32,
+	gl.TextureStorage2D(r.shadowMap, 1, gl.DEPTH_COMPONENT24,
 		SHADOW_WIDTH, SHADOW_HEIGHT)
-	gl.TextureParameteri(r.shadowMap, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-	gl.TextureParameteri(r.shadowMap, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+	gl.TextureParameteri(r.shadowMap, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+	gl.TextureParameteri(r.shadowMap, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+	gl.TextureParameteri(r.shadowMap, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE)
+	gl.TextureParameteri(r.shadowMap, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL)
 	gl.TextureParameteri(r.shadowMap, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_BORDER)
 	gl.TextureParameteri(r.shadowMap, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_BORDER)
 	borderColor := [4]float32{1.0, 1.0, 1.0, 1.0}
@@ -773,7 +776,14 @@ func (r *RenderManager) ShadowPhase() {
 	gl.CullFace(gl.FRONT)
 	gl.Enable(gl.DEPTH_TEST)
 	gl.DepthFunc(gl.LESS)
-	r.Render()
+	entities := r.World.Query(
+		ywd.RenderableComponent,
+		ywd.BoundingBoxComponent)
+	r.RenderEntities(true, entities)
+	err := r.VertextManager.ForceRenderAll()
+	if err != nil {
+		log.Println(err)
+	}
 	gl.Disable(gl.CULL_FACE)
 	r.RenderParams.shadowMatrix = r.ViewProj
 	//fmt.Println(r.RenderParams.shadowMatrix)
@@ -1179,7 +1189,7 @@ func (r *RenderManager) RenderEntities(cull bool, entities []ywd.EntityId) {
 		if err != nil {
 			continue //no cache for this entity
 		}
-		v.AddTexture(r.shadowMap) //adds the shadow map as 0 index texture
+		v.ShadowMap = r.shadowMap //adds the shadow map to cache at binding point 15
 		if r.World.HasComponent(e, ywd.InstanceComponent) {
 			instances := r.World.GetComponent(e, ywd.InstanceComponent).([]ywd.EntityId)
 			for _, ie := range instances {

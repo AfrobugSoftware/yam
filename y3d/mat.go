@@ -414,9 +414,9 @@ func Perspective(fovY, aspect, near, far float32) Mat4 {
 	}
 }
 
-func Ortho(left, right, top, bottom, near, far float32) Mat4 {
+func Ortho(left, right, bottom, top, near, far float32) Mat4 {
 	rml := right - left
-	tmb := bottom - top
+	tmb := top - bottom
 	fmn := far - near
 
 	return Mat4{
