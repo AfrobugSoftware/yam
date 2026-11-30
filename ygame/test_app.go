@@ -278,9 +278,9 @@ func (t *TestApplication) CreateLight() {
 			Z: -4.0,
 			W: 0.0},
 		Color: y3d.Vec4{
-			X: 1.0,
-			Y: 1.0,
-			Z: 1.0,
+			X: 0.5,
+			Y: 0.5,
+			Z: 0.5,
 			W: 1.0,
 		},
 	}

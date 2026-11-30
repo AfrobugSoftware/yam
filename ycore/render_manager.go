@@ -65,8 +65,8 @@ const (
 
 // SHADOW RESOLUTION
 const (
-	SHADOW_WIDTH  = 2048
-	SHADOW_HEIGHT = 2048
+	SHADOW_WIDTH  = 1024
+	SHADOW_HEIGHT = 1024
 )
 
 type RenderParameters struct {
@@ -261,7 +261,7 @@ func NewRenderManager(window *sdl.Window, width, height int) *RenderManager {
 	rm.Width = int(fbW)
 	rm.Height = int(fbH)
 
-	rm.Far[SHADOW_STAGE] = 1000.5
+	rm.Far[SHADOW_STAGE] = 1000
 	rm.Near[SHADOW_STAGE] = 0.1
 	rm.InitStage(SHADOW_STAGE, y3d.Rect{
 		X:      0,
@@ -413,7 +413,7 @@ func (r *RenderManager) CreateShadowBuffer() error {
 	gl.BindFramebuffer(gl.FRAMEBUFFER, r.shadowbuffer)
 
 	gl.CreateTextures(gl.TEXTURE_2D, 1, &r.shadowMap)
-	gl.TextureStorage2D(r.shadowMap, 1, gl.DEPTH_COMPONENT16,
+	gl.TextureStorage2D(r.shadowMap, 1, gl.DEPTH_COMPONENT32,
 		SHADOW_WIDTH, SHADOW_HEIGHT)
 	gl.TextureParameteri(r.shadowMap, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
 	gl.TextureParameteri(r.shadowMap, gl.TEXTURE_MAG_FILTER, gl.NEAREST)

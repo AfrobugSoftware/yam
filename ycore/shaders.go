@@ -167,7 +167,7 @@ float shadow_factor(vec4 light_pos, float bias) {
 	//texture 0 is always the global shadow map
 	float closest_depth = texture(textures[0], proj_coords.xy).r;
 	float current_depth = proj_coords.z;
-	float shadow = (current_depth - 0.00025 > closest_depth ? 1.0 : 0.0);
+	float shadow = (current_depth - bias > closest_depth ? 1.0 : 0.0);
 	return shadow;
 }
 
@@ -176,7 +176,7 @@ vec4 calculate_bling_phong(int light_index, vec4 color) {
 	vec3 view_direction = normalize(render_params.view_pos - fs_in.pos);
 	vec3 halfway_direction = normalize(light_direction + view_direction);
 	vec3 normal = normalize(fs_in.normal);
-	float bias = max(0.05 * (1.0 - dot(normal, light_direction)), 0.005);  
+	float bias = max(0.0025 * (1.0 - dot(normal, light_direction)), 0.00025);  
 	float shadow = shadow_factor(fs_in.light_space_position, bias);
 
 	float specular_factor = pow(max(dot(normal, halfway_direction), 0.0), 64.0);
