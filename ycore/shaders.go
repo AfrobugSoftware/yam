@@ -1,7 +1,7 @@
 package ycore
 
 const (
-	blingPhongVertex = `
+	genVertex = `
 #version 430
 layout(location = 0) in vec3 pos;
 layout(location = 1) in vec3 norm;
@@ -181,7 +181,7 @@ vec4 calculate_bling_phong(int light_index, vec4 color) {
 	vec3 halfway_direction = normalize(light_direction + view_direction);
 	vec3 normal = normalize(fs_in.normal);
 	float ndl = dot(normal, light_direction);
-	float bias = mix(0.005, 0.0, ndl);  
+	float bias = mix(0.0025, 0.0, ndl);  
 	float shadow = shadow_factor(fs_in.light_space_position, bias);
 
 	float specular_factor = pow(max(dot(normal, halfway_direction), 0.0), 64.0);
@@ -263,7 +263,7 @@ void main() {
 	}else {
 		vpos = world[dInx].world * vec4(pos, 1.0);
 	}
-	gl_Position = viewproj * world[dInx].world * vpos;
+	gl_Position = viewproj * vpos;
 };
 	`
 	shadowFragmentShader = `
@@ -352,6 +352,19 @@ void main() {
     fragUv = vec2((pos.x +1) / 2.0, (pos.y + 1) / 2.0);
 }
 	`
+	screenquadShadowFrag = `
+#version 430 core
+out vec4 color;
+in vec2 fragUv;
+
+layout(binding = 0) uniform sampler2D tex;
+
+void main() {
+	//float r = texture(tex, fragUv).r;
+	color = texture(tex, fragUv);
+}
+`
+
 	gridVertexShader = `
 #version 430
 const vec3 positions[4] = vec3[4](

@@ -274,7 +274,7 @@ func (t *TestApplication) CreateLight() {
 	l := y3d.Light{
 		Pos: y3d.Vec4{
 			X: -2.0,
-			Y: 100.0,
+			Y: 10.0,
 			Z: -4.0,
 			W: 0.0},
 		Color: y3d.Vec4{
@@ -356,6 +356,9 @@ func (t *TestApplication) ProcessInput(deltaTime float32) {
 	}
 	if im.GetKeyState(sdl.SCANCODE_C) == ycore.BUTTON_PRESSED {
 		t.useCam = !t.useCam
+	}
+	if im.GetKeyState(sdl.SCANCODE_M) == ycore.BUTTON_PRESSED {
+		t.engine.RenderManager.ShowShadowMap = !t.engine.RenderManager.ShowShadowMap
 	}
 
 }
@@ -525,13 +528,13 @@ func (t *TestApplication) UpdateCamera() {
 	vRight := y3d.Normalize(y3d.Cross(y3d.UNIT_Y, dir))
 	vUp := y3d.Cross(dir, vRight)
 	eye := t.camPostiion
-
-	t.engine.RenderManager.View3D[t.engine.RenderManager.Stage] = y3d.Mat4{
+	m := y3d.Mat4{
 		vRight.X, vUp.X, dir.X, 0,
 		vRight.Y, vUp.Y, dir.Y, 0,
 		vRight.Z, vUp.Z, dir.Z, 0,
 		-y3d.Dot(vRight, eye), -y3d.Dot(vUp, eye), -y3d.Dot(dir, eye), 1,
 	}
+	t.engine.RenderManager.SetViewMat(m, ycore.DEFAULT_STAGE)
 	t.camUp = vUp
 
 	//fmt.Printf("pos: %v\n", t.camPostiion)

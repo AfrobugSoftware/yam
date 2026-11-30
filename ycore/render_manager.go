@@ -67,8 +67,8 @@ const (
 
 // SHADOW RESOLUTION
 const (
-	SHADOW_WIDTH  = 1024
-	SHADOW_HEIGHT = 1024
+	SHADOW_WIDTH  = 2048
+	SHADOW_HEIGHT = 2048
 )
 
 type RenderParameters struct {
@@ -98,6 +98,7 @@ type RenderManager struct {
 	View2D             y3d.Mat4
 	Proj2D             y3d.Mat4
 	View3D             [4]y3d.Mat4
+	InverseView3D      [4]y3d.Mat4
 	ProjP              [4]y3d.Mat4
 	ProjO              [4]y3d.Mat4
 	ViewProj           y3d.Mat4
@@ -149,6 +150,8 @@ type RenderManager struct {
 	lineCount          int
 	testMaterialUbo    uint32
 	lineprogram        uint32
+	screenprogram      uint32
+	ShowShadowMap      bool
 	RenderParams       RenderParameters
 	Lights             []y3d.Light
 	lightSphere        int
@@ -190,6 +193,12 @@ func NewRenderManager(window *sdl.Window, width, height int) *RenderManager {
 		},
 		View2D: y3d.Identity,
 		View3D: [4]y3d.Mat4{
+			y3d.Identity,
+			y3d.Identity,
+			y3d.Identity,
+			y3d.Identity,
+		},
+		InverseView3D: [4]y3d.Mat4{
 			y3d.Identity,
 			y3d.Identity,
 			y3d.Identity,
@@ -265,6 +274,7 @@ func NewRenderManager(window *sdl.Window, width, height int) *RenderManager {
 
 	rm.Far[SHADOW_STAGE] = 1000
 	rm.Near[SHADOW_STAGE] = 0.1
+	size := 35
 	rm.InitStage(SHADOW_STAGE, y3d.Rect{
 		X:      0,
 		Y:      0,
@@ -272,10 +282,10 @@ func NewRenderManager(window *sdl.Window, width, height int) *RenderManager {
 		Height: SHADOW_HEIGHT,
 	},
 		y3d.Rect{
-			X:      10,
-			Width:  10,
-			Y:      10,
-			Height: 10,
+			X:      size,
+			Width:  size,
+			Y:      size,
+			Height: size,
 		},
 		float32(y3d.ToRadians(45)))
 	err = yui.Setup()
@@ -576,48 +586,30 @@ func (r *RenderManager) Transfrom3Dto2D(pos y3d.Vec3) y3d.Vec2 {
 }
 
 func (r *RenderManager) DragObject(entity ywd.EntityId, pos y3d.Vec2) {
-	width, height := float32(r.ViewPort[r.Stage].Width),
-		float32(r.ViewPort[r.Stage].Height)
-		//this is completely flipped, the x, y and z are all inverted for it to work
-		// i am not sure it is correct
+	width, height := float32(r.ViewPort[r.Stage].Width), float32(r.ViewPort[r.Stage].Height)
 	ray_clip := y3d.Vec4{
 		X: 1.0 - (2.0*pos.X)/width,
 		Y: (2.0*pos.Y)/height - 1.0,
 		Z: 1.0,
 		W: 1.0,
 	}
+	w := r.World
 	InvProj := r.ProjP[r.Stage]
 	InvProj.Invert()
 	ray_eye := InvProj.MulVec4(ray_clip)
-	w := r.World
 	position := w.GetComponent(entity, ywd.PositionComponent).(y3d.Vec3)
-	pos4 := y3d.Vec4{
-		X: position.X,
-		Y: position.Y,
-		Z: position.Z,
-		W: 1,
-	}
-	objView := r.View3D[r.Stage].MulVec4(pos4)
-	ray_eye = y3d.Vec4{
+	objView := r.View3D[r.Stage].MulVec3W(position)
+	eye := y3d.Vec4{
 		X: ray_eye.X * objView.Z,
 		Y: ray_eye.Y * objView.Z,
-		Z: ray_eye.Z * objView.Z,
+		Z: objView.Z,
 		W: 1,
 	}
-
-	view3d := r.View3D[r.Stage]
-	tx, ty, tz := view3d[12], view3d[13], view3d[14]
-	camX := -(view3d[0]*tx + view3d[1]*ty + view3d[2]*tz)
-	camY := -(view3d[4]*tx + view3d[5]*ty + view3d[6]*tz)
-	camZ := -(view3d[8]*tx + view3d[9]*ty + view3d[10]*tz)
-
-	dirX := (view3d[0]*ray_eye.X + view3d[1]*ray_eye.Y + view3d[2]*ray_eye.Z) + camX
-	dirY := (view3d[4]*ray_eye.X + view3d[5]*ray_eye.Y + view3d[6]*ray_eye.Z) + camY
-	dirZ := (view3d[8]*ray_eye.X + view3d[9]*ray_eye.Y + view3d[10]*ray_eye.Z) + camZ
+	we := r.InverseView3D[r.Stage].MulVec4(eye)
 	w.SetComponent(entity, ywd.PositionComponent, y3d.Vec3{
-		X: dirX,
-		Y: dirY,
-		Z: dirZ,
+		X: we.X,
+		Y: we.Y,
+		Z: we.Z,
 	})
 }
 
@@ -726,7 +718,7 @@ func (r *RenderManager) String() string {
 
 func (r *RenderManager) CreateDefaultShader() {
 	s, err := r.ShaderManager.Add("default",
-		[]string{blingPhongVertex, blingPhongFragment},
+		[]string{genVertex, blingPhongFragment},
 		[]uint32{gl.VERTEX_SHADER, gl.FRAGMENT_SHADER})
 	if err != nil {
 		panic(err)
@@ -763,6 +755,18 @@ func (r *RenderManager) CreateDefaultShader() {
 		panic(err)
 	}
 	r.pickProgram = p
+	s, err = r.ShaderManager.Add("screen", []string{screenquadVertex, screenquadShadowFrag},
+		[]uint32{gl.VERTEX_SHADER, gl.FRAGMENT_SHADER})
+	if err != nil {
+		panic(err)
+	}
+	r.screenprogram = s
+}
+
+func (r *RenderManager) SetViewMat(m y3d.Mat4, stage int) {
+	r.View3D[stage] = m
+	m.Invert()
+	r.InverseView3D[stage] = m
 }
 
 func (r *RenderManager) ShadowPhase() {
@@ -775,8 +779,9 @@ func (r *RenderManager) ShadowPhase() {
 	gl.UseProgram(r.shadowProgram)
 	gl.Enable(gl.CULL_FACE)
 	gl.Enable(gl.DEPTH_TEST)
-	gl.Enable(gl.POLYGON_OFFSET_FILL)
 	gl.DepthFunc(gl.LESS)
+	gl.Enable(gl.POLYGON_OFFSET_FILL)
+	gl.Disable(gl.BLEND)
 	gl.PolygonOffset(1.0, 1.0)
 	gl.CullFace(gl.FRONT)
 	entities := r.World.Query(
@@ -790,6 +795,20 @@ func (r *RenderManager) ShadowPhase() {
 	//gl.Disable(gl.CULL_FACE)
 	r.RenderParams.shadowMatrix = r.ViewProj
 	//fmt.Println(r.RenderParams.shadowMatrix)
+}
+
+func (r *RenderManager) RenderShadowMap() {
+	gl.BindFramebuffer(gl.FRAMEBUFFER, 0)
+	gl.Clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT)
+	gl.Enable(gl.DEPTH_TEST)
+	gl.DepthFunc(gl.LESS)
+	gl.Enable(gl.CULL_FACE)
+	gl.CullFace(gl.BACK)
+	gl.Enable(gl.BLEND)
+	gl.BlendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+	gl.BindTextureUnit(0, r.shadowMap)
+	gl.UseProgram(r.screenprogram)
+	gl.DrawArrays(gl.TRIANGLES, 0, 6)
 }
 
 func (r *RenderManager) GetConnersOfView() []y3d.Vec3 {
@@ -849,12 +868,17 @@ func (r *RenderManager) EntitiesRenderPhase() {
 }
 
 func (r *RenderManager) Draw() {
+	//gl.FrontFace(gl.CW)
 	r.GetLightsFromWorld()
 	r.ShadowPhase()
-	if r.EnablePicking {
-		r.PickPhase()
+	if r.ShowShadowMap {
+		r.RenderShadowMap()
+	} else {
+		if r.EnablePicking {
+			r.PickPhase()
+		}
+		r.EntitiesRenderPhase()
 	}
-	r.EntitiesRenderPhase()
 	r.Window.GLSwap()
 }
 

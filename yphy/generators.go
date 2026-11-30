@@ -62,7 +62,5 @@ func TransformPointToWorldSpace(w *ywd.World, e ywd.EntityId, point y3d.Vec3) y3
 	transform := y3d.TRS(position,
 		orientation,
 		scale)
-	t := y3d.Vec4{X: point.X, Y: point.Y, Z: point.Z, W: 1.0}
-	r := transform.MulVec4(t)
-	return y3d.Vec3{X: r.X, Y: r.Y, Z: r.Z}
+	return transform.MulVec3W(point)
 }
