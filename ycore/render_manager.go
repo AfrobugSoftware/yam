@@ -274,7 +274,7 @@ func NewRenderManager(window *sdl.Window, width, height int) *RenderManager {
 
 	rm.Far[SHADOW_STAGE] = 1000
 	rm.Near[SHADOW_STAGE] = 0.1
-	size := 35
+	size := 10
 	rm.InitStage(SHADOW_STAGE, y3d.Rect{
 		X:      0,
 		Y:      0,
@@ -1295,7 +1295,7 @@ func (r *RenderManager) RenderEntities(cull bool, entities []ywd.EntityId) {
 				} else {
 					rs = append(rs, renderable.RenderParams)
 				}
-				mats = append(mats, r.World.GetComponent(ie, ywd.TransformComponent).(Transform).World)
+				mats = append(mats, r.World.GetComponent(ie, ywd.TransformComponent).(y3d.Transform).World)
 				tags = append(tags, uint32(ie))
 			}
 			renderable.DrawCmd.InstanceCount = uint32(len(mats))
@@ -1312,7 +1312,7 @@ func (r *RenderManager) RenderEntities(cull bool, entities []ywd.EntityId) {
 			if cull && !box.IsVisiable(planes) {
 				continue
 			}
-			transform := r.World.GetComponent(e, ywd.TransformComponent).(Transform)
+			transform := r.World.GetComponent(e, ywd.TransformComponent).(y3d.Transform)
 			v.AddInstances(&renderable.DrawCmd)
 			v.AddMatrix(int(renderable.DrawCmd.BaseInstance), transform.World) //this needs to be world
 			if r.World.HasComponent(e, ywd.SkeletonComponent) {

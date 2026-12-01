@@ -33,6 +33,13 @@ func (d *DragForce) Force(w *ywd.World,
 	w.SetComponent(e, ywd.ForceComponent, force)
 }
 
+func AddForceAtBodyPoint(w *ywd.World,
+	e ywd.EntityId, force, point y3d.Vec3) {
+	transform := w.GetComponent(e, ywd.TransformComponent).(y3d.Transform).World
+	p := transform.MulVec3W(point)
+	AddForceAtPoint(w, e, force, p)
+}
+
 func AddForceAtPoint(w *ywd.World,
 	e ywd.EntityId, force, point y3d.Vec3) {
 	f := w.GetComponent(e, ywd.ForceComponent).(y3d.Vec3)
@@ -56,11 +63,6 @@ func AddTorque(w *ywd.World,
 }
 
 func TransformPointToWorldSpace(w *ywd.World, e ywd.EntityId, point y3d.Vec3) y3d.Vec3 {
-	position := w.GetComponent(e, ywd.PositionComponent).(y3d.Vec3)
-	orientation := w.GetComponent(e, ywd.OrientationComponent).(y3d.Quaternion)
-	scale := w.GetComponent(e, ywd.ScaleComponent).(y3d.Vec3)
-	transform := y3d.TRS(position,
-		orientation,
-		scale)
+	transform := w.GetComponent(e, ywd.TransformComponent).(y3d.Transform).World
 	return transform.MulVec3W(point)
 }

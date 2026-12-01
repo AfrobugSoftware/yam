@@ -426,3 +426,19 @@ func Ortho(left, right, bottom, top, near, far float32) Mat4 {
 		-(right + left) / rml, -(top + bottom) / tmb, -(far + near) / fmn, 1,
 	}
 }
+
+func LerpMat3(a, b Mat3, t float32) Mat3 {
+	ret := Mat3{}
+	for i := range 9 {
+		ret[i] = a[i] + t*(b[i]-a[i])
+	}
+	return ret
+}
+
+func LerpMat4(a, b Mat4, t float32) Mat4 {
+	ret := Mat4{}
+	for i := range 16 {
+		ret[i] = a[i] + t*(b[i]-a[i])
+	}
+	return ret
+}

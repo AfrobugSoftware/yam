@@ -25,6 +25,8 @@ var (
 	ErrorNoComponentInArchType = errors.New("no component in archtype")
 )
 
+type RootTag uint8
+
 const (
 	TransformComponent ComponentId = iota
 	BoundingBoxComponent
@@ -54,6 +56,7 @@ const (
 	InstanceOfComponent
 	InertiaTensorComponent
 	TorqueComponent
+	RootComponent
 )
 
 func GenerateRandomId() int {

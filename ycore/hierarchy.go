@@ -28,7 +28,7 @@ func RenderSceneGraph(w *ywd.World, r *RenderManager, root ywd.EntityId) {
 			if err != nil {
 				continue //no cache for this entity
 			}
-			transform := w.GetComponent(f, ywd.TransformComponent).(Transform)
+			transform := w.GetComponent(f, ywd.TransformComponent).(y3d.Transform)
 			if w.HasComponent(f, ywd.InstanceComponent) {
 				instances := r.World.GetComponent(f, ywd.InstanceComponent).([]ywd.EntityId)
 				renderable.DrawCmd.InstanceCount = uint32(len(instances))
@@ -36,7 +36,7 @@ func RenderSceneGraph(w *ywd.World, r *RenderManager, root ywd.EntityId) {
 				rs := make([]PerObjectRenderState, len(instances))
 				tags := make([]uint32, len(instances))
 				for i, ie := range instances {
-					mats[i] = r.World.GetComponent(ie, ywd.TransformComponent).(Transform).World
+					mats[i] = r.World.GetComponent(ie, ywd.TransformComponent).(y3d.Transform).World
 					rs[i] = renderable.RenderParams
 					tags[i] = uint32(ie)
 				}

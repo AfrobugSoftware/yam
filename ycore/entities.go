@@ -48,7 +48,7 @@ func AddEntityMoveData(
 	orientation y3d.Quaternion,
 ) {
 	world.AddComponent(ent, ywd.MoveComponent, &Move{})
-	world.AddComponent(ent, ywd.TransformComponent, NewTransform())
+	world.AddComponent(ent, ywd.TransformComponent, y3d.NewTransform())
 	world.AddComponent(ent, ywd.PositionComponent, pos)
 	world.AddComponent(ent, ywd.OrientationComponent, orientation)
 }
@@ -76,6 +76,6 @@ func AddEntityAsInstance(w *ywd.World, holder ywd.EntityId, instance ywd.EntityI
 func AddEntityTransformData(
 	world *ywd.World,
 	ent ywd.EntityId,
-	transform Transform) {
+	transform y3d.Transform) {
 	world.AddComponent(ent, ywd.TransformComponent, transform)
 }

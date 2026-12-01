@@ -1,6 +1,7 @@
 package ycore
 
 import (
+	"slices"
 	"sync"
 	"yam/y3d"
 	"yam/yphy"
@@ -11,25 +12,87 @@ var (
 	wg sync.WaitGroup
 )
 
-func UpdateGS(w *ywd.World, owner ywd.EntityId, hierarchy ywd.Hierarchy) {
-	transform := w.GetComponent(owner, ywd.TransformComponent).(Transform)
-	box := w.GetComponent(owner, ywd.BoundingBoxComponent).(yphy.Box)
-	if hierarchy.Parent == ywd.NullEntity {
-		transform.World = transform.Local
-	} else {
-		ptransform := w.GetComponent(hierarchy.Parent, ywd.TransformComponent).(Transform)
-		transform.World = ptransform.World.Mul(transform.Local)
-		box.World = transform.TransformAABB(box.Local)
+func UpdateGS(w *ywd.World) {
+	entities := w.Query(ywd.RootComponent)
+	for _, e := range entities {
+		wg.Go(func() {
+			UpdateHierarchyTransform(w, e)
+		})
 	}
-	w.SetComponent(owner, ywd.TransformComponent, transform)
-	for _, c := range hierarchy.Children {
-		h := w.GetComponent(c, ywd.HierarchyComponent).(ywd.Hierarchy)
-		UpdateGS(w, c, h)
-		b := w.GetComponent(c, ywd.BoundingBoxComponent).(yphy.Box)
-		box.World.Max = y3d.Max(box.World.Max, b.World.Max)
-		box.World.Min = y3d.Min(box.World.Min, b.World.Min)
+	wg.Wait()
+	for _, e := range entities {
+		wg.Go(func() {
+			UpdateHierarchyBoundingVolume(w, e)
+		})
 	}
-	w.SetComponent(owner, ywd.BoundingBoxComponent, box)
+	wg.Wait()
+}
+
+func UpdateHierarchyTransform(w *ywd.World, root ywd.EntityId) {
+	q := make([]ywd.EntityId, 0)
+	q = append(q, root)
+	for len(q) > 0 {
+		e := q[0]
+		q = q[1:]
+		transform := y3d.Transform{}
+		scale := w.GetComponent(e, ywd.ScaleComponent).(y3d.Vec3)
+		position := w.GetComponent(e, ywd.PositionComponent).(y3d.Vec3)
+		orientation := w.GetComponent(e, ywd.OrientationComponent).(y3d.Quaternion)
+		transform.Local = y3d.TRS(position,
+			orientation,
+			scale)
+		if w.HasComponent(e, ywd.HierarchyComponent) {
+			h := w.GetComponent(e, ywd.HierarchyComponent).(ywd.Hierarchy)
+			if h.Parent == ywd.NullEntity {
+				transform.World = transform.Local
+			} else {
+				ptransform := w.GetComponent(h.Parent, ywd.TransformComponent).(y3d.Transform)
+				transform.World = ptransform.World.Mul(transform.Local)
+			}
+			q = append(q, h.Children...)
+		} else {
+			transform.World = transform.Local
+		}
+		w.SetComponent(e, ywd.TransformComponent, transform)
+	}
+}
+
+func UpdateHierarchyBoundingVolume(w *ywd.World, root ywd.EntityId) {
+	stack := []ywd.EntityId{root}
+	visited := map[ywd.EntityId]bool{}
+	order := []ywd.EntityId{}
+	for len(stack) > 0 {
+		n := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if _, v := visited[n]; v {
+			continue
+		}
+		visited[n] = true
+		order = append(order, n)
+		if w.HasComponent(n, ywd.HierarchyComponent) {
+			h := w.GetComponent(n, ywd.HierarchyComponent).(ywd.Hierarchy)
+			if len(h.Children) > 0 {
+				stack = append(stack, h.Children...)
+			}
+		}
+	}
+	slices.Reverse(order)
+	for _, e := range order {
+		transform := w.GetComponent(e, ywd.TransformComponent).(y3d.Transform)
+		box := w.GetComponent(e, ywd.BoundingBoxComponent).(yphy.Box)
+		box = box.Transform(transform.World).(yphy.Box)
+		if w.HasComponent(e, ywd.HierarchyComponent) {
+			h := w.GetComponent(e, ywd.HierarchyComponent).(ywd.Hierarchy)
+			if len(h.Children) > 0 {
+				for _, c := range h.Children {
+					b := w.GetComponent(c, ywd.BoundingBoxComponent).(yphy.Box)
+					box.World.Max = y3d.Max(box.World.Max, b.World.Max)
+					box.World.Min = y3d.Min(box.World.Min, b.World.Min)
+				}
+			}
+		}
+		w.SetComponent(e, ywd.BoundingBoxComponent, box)
+	}
 }
 
 func UpdateTranform(w *ywd.World) {
@@ -42,12 +105,11 @@ func UpdateTranform(w *ywd.World) {
 	)
 	for _, e := range entites {
 		wg.Go(func() {
-			transform := w.GetComponent(e, ywd.TransformComponent).(Transform)
 			scale := w.GetComponent(e, ywd.ScaleComponent).(y3d.Vec3)
 			position := w.GetComponent(e, ywd.PositionComponent).(y3d.Vec3)
 			orientation := w.GetComponent(e, ywd.OrientationComponent).(y3d.Quaternion)
 			box := w.GetComponent(e, ywd.BoundingBoxComponent).(yphy.Box)
-
+			transform := y3d.Transform{}
 			transform.World = y3d.TRS(position,
 				orientation,
 				scale)

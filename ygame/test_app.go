@@ -375,7 +375,7 @@ func (t *TestApplication) CreateGroundPlane() {
 		panic(err)
 	}
 	w.AddComponent(ie1, ywd.MoveComponent, &ycore.Move{})
-	w.AddComponent(ie1, ywd.TransformComponent, ycore.NewTransform())
+	w.AddComponent(ie1, ywd.TransformComponent, y3d.NewTransform())
 	w.AddComponent(ie1, ywd.PositionComponent, y3d.Vec3{Y: 1})
 	w.AddComponent(ie1, ywd.OrientationComponent, y3d.IdenQuat())
 	w.AddComponent(ie1, ywd.VelocityComponent, y3d.Vec3{})
@@ -394,7 +394,7 @@ func (t *TestApplication) AddBox() {
 	if im.GetMouseButtonState(sdl.BUTTON_RIGHT) == ycore.BUTTON_PRESSED {
 		o := t.engine.RenderManager.GetPickRay(caged)
 		ie1 := w.NewEntity()
-		w.AddComponent(ie1, ywd.TransformComponent, ycore.NewTransform())
+		w.AddComponent(ie1, ywd.TransformComponent, y3d.NewTransform())
 		ycore.AddEntityAsInstance(w, t.boxEnt, ie1)
 		w.AddComponent(ie1, ywd.PositionComponent, o.O)
 		w.AddComponent(ie1, ywd.OrientationComponent, y3d.IdenQuat())
@@ -418,7 +418,7 @@ func (t *TestApplication) AddSphere() {
 	if im.GetKeyState(sdl.SCANCODE_I) == ycore.BUTTON_PRESSED {
 		o := t.engine.RenderManager.GetPickRay(caged)
 		ie1 := w.NewEntity()
-		w.AddComponent(ie1, ywd.TransformComponent, ycore.NewTransform())
+		w.AddComponent(ie1, ywd.TransformComponent, y3d.NewTransform())
 		ycore.AddEntityAsInstance(w, t.sphereEnt, ie1)
 		c := w.GetComponent(t.sphereEnt, ywd.ColliderComponent).(yphy.Collider)
 		w.AddComponent(ie1, ywd.PositionComponent, o.O)
@@ -444,7 +444,7 @@ func (t *TestApplication) ShotBullet() {
 	if im.GetKeyState(sdl.SCANCODE_O) == ycore.BUTTON_PRESSED {
 		o := t.engine.RenderManager.GetPickRay(caged)
 		ie1 := w.NewEntity()
-		w.AddComponent(ie1, ywd.TransformComponent, ycore.NewTransform())
+		w.AddComponent(ie1, ywd.TransformComponent, y3d.NewTransform())
 		ycore.AddEntityAsInstance(w, t.boxEnt, ie1)
 		w.AddComponent(ie1, ywd.PositionComponent, o.O)
 		w.AddComponent(ie1, ywd.OrientationComponent, y3d.IdenQuat())

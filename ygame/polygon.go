@@ -1,7 +1,6 @@
 package ygame
 
 import (
-	"errors"
 	"slices"
 	"yam/y3d"
 	"yam/ycore"
@@ -100,12 +99,6 @@ func (p *Polygon) SetVertices(verts []y3d.PVertex, indics []uint32) {
 		p.Vertices[p.Indices[i+1]].Color = p.Color
 		p.Vertices[p.Indices[i+2]].Color = p.Color
 	}
-}
-func (p *Polygon) CreatePortal() (Portal, error) {
-	if len(p.Vertices) != 4 && len(p.Indices) != 6 {
-		return Portal{}, errors.New("cannot create portal from polygon")
-	}
-	return NewPortal(p.Vertices, p.Indices), nil
 }
 
 func (p *Polygon) InsideOut() {
