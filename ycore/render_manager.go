@@ -86,52 +86,48 @@ type Renderable struct {
 }
 
 type RenderManager struct {
-	Context            sdl.GLContext
-	Window             *sdl.Window
-	ClearColor         y3d.Vec4
-	PixelDepth         uint8
-	PixelPerInch       float32
-	DoubleBuffer       bool
-	MinorVersion       int
-	MajorVersion       int
-	ViewPort           [4]y3d.Rect
-	View2D             y3d.Mat4
-	Proj2D             y3d.Mat4
-	View3D             [4]y3d.Mat4
-	InverseView3D      [4]y3d.Mat4
-	ProjP              [4]y3d.Mat4
-	ProjO              [4]y3d.Mat4
-	ViewProj           y3d.Mat4
-	Near               [4]float32
-	Far                [4]float32
-	Width              int
-	Height             int
-	Fov                [4]float32
-	AspectRatio        [4]float32
-	Stage              int
-	Mode               int
-	TextureManager     *TextureManager
-	VertextManager     *VertexCacheManager
-	ShaderManager      *ShaderManager
-	InputManager       *InputManager
-	DrawBoundingBoxes  bool
-	DrawBoundingTree   bool
-	DrawDebugLines     bool
-	EnablePicking      bool
-	PickedEntity       ywd.EntityId
-	BoundingTree       *yphy.Octree
-	PickRay            y3d.Vec3
-	World              *ywd.World
-	DrawMode           uint32
-	ActiveProgram      uint32
-	screenVao          uint32
-	screenVbo          uint32
-	screenEbo          uint32
-	gBuffer            uint32
-	gNormal            uint32
-	gPosition          uint32
-	gAlbedoSpec        uint32
-	gDepth             uint32
+	Context           sdl.GLContext
+	Window            *sdl.Window
+	ClearColor        y3d.Vec4
+	PixelDepth        uint8
+	PixelPerInch      float32
+	DoubleBuffer      bool
+	MinorVersion      int
+	MajorVersion      int
+	ViewPort          [4]y3d.Rect
+	View2D            y3d.Mat4
+	Proj2D            y3d.Mat4
+	View3D            [4]y3d.Mat4
+	InverseView3D     [4]y3d.Mat4
+	ProjP             [4]y3d.Mat4
+	ProjO             [4]y3d.Mat4
+	ViewProj          y3d.Mat4
+	Near              [4]float32
+	Far               [4]float32
+	Width             int
+	Height            int
+	Fov               [4]float32
+	AspectRatio       [4]float32
+	Stage             int
+	Mode              int
+	TextureManager    *TextureManager
+	VertextManager    *VertexCacheManager
+	ShaderManager     *ShaderManager
+	InputManager      *InputManager
+	DrawBoundingBoxes bool
+	DrawBoundingTree  bool
+	DrawDebugLines    bool
+	EnablePicking     bool
+	PickedEntity      ywd.EntityId
+	BoundingTree      *yphy.Octree
+	PickRay           y3d.Vec3
+	World             *ywd.World
+	DrawMode          uint32
+	ActiveProgram     uint32
+	screenVao         uint32
+	screenVbo         uint32
+	screenEbo         uint32
+
 	shadowMap          uint32
 	shadowbuffer       uint32
 	shadowProgram      uint32
@@ -302,10 +298,6 @@ func NewRenderManager(window *sdl.Window, width, height int) *RenderManager {
 	rm.renderParamsSSBO = ssbo
 	rm.Prepare2D(float32(fbW), float32(fbH), 0.1, 1000.0)
 	rm.SetStage(MODE_3D_PERSPECTIVE, 0) //SET TO THE 0TH stage
-	err = rm.CreateGbuffer()
-	if err != nil {
-		panic(err)
-	}
 	err = rm.CreateShadowBuffer()
 	if err != nil {
 		panic(err)
@@ -374,52 +366,6 @@ func (r *RenderManager) CreatePickBuffer() error {
 	return CheckError()
 }
 
-func (r *RenderManager) CreateGbuffer() error {
-	gl.GenFramebuffers(1, &r.gBuffer)
-	gl.BindFramebuffer(gl.FRAMEBUFFER, r.gBuffer)
-
-	//position
-	gl.CreateTextures(gl.TEXTURE_2D, 1, &r.gPosition)
-	gl.TextureStorage2D(r.gPosition, 1, gl.RGBA16F, int32(r.ViewPort[r.Stage].Width), int32(r.ViewPort[r.Stage].Height))
-	gl.TextureParameteri(r.gPosition, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-	gl.TextureParameteri(r.gPosition, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-	gl.FramebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, r.gPosition, 0)
-
-	//normals
-	gl.CreateTextures(gl.TEXTURE_2D, 1, &r.gNormal)
-	gl.TextureStorage2D(r.gNormal, 1, gl.RGBA16F, int32(r.ViewPort[r.Stage].Width), int32(r.ViewPort[r.Stage].Height))
-	gl.TextureParameteri(r.gNormal, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-	gl.TextureParameteri(r.gNormal, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-	gl.FramebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, r.gNormal, 0)
-
-	//alebo spec
-	gl.CreateTextures(gl.TEXTURE_2D, 1, &r.gAlbedoSpec)
-	gl.TextureStorage2D(r.gAlbedoSpec, 1, gl.RGBA16F, int32(r.ViewPort[r.Stage].Width), int32(r.ViewPort[r.Stage].Height))
-	gl.TextureParameteri(r.gAlbedoSpec, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-	gl.TextureParameteri(r.gAlbedoSpec, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-	gl.FramebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT2, gl.TEXTURE_2D, r.gAlbedoSpec, 0)
-
-	//depth texture
-	gl.CreateTextures(gl.TEXTURE_2D, 1, &r.gDepth)
-	gl.TextureStorage2D(r.gDepth, 1, gl.DEPTH24_STENCIL8, int32(r.ViewPort[r.Stage].Width), int32(r.ViewPort[r.Stage].Height))
-	gl.TextureParameteri(r.gDepth, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-	gl.TextureParameteri(r.gDepth, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-	gl.FramebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.TEXTURE_2D, r.gDepth, 0)
-
-	attachments := [3]uint32{
-		gl.COLOR_ATTACHMENT0,
-		gl.COLOR_ATTACHMENT1,
-		gl.COLOR_ATTACHMENT2,
-	}
-	gl.DrawBuffers(3, &attachments[0])
-	status := gl.CheckFramebufferStatus(gl.FRAMEBUFFER)
-	if status != gl.FRAMEBUFFER_COMPLETE {
-		return errors.New("failed to create g-buffer")
-	}
-	gl.BindFramebuffer(gl.FRAMEBUFFER, 0)
-	return nil
-}
-
 func (r *RenderManager) CreateShadowBuffer() error {
 	gl.GenFramebuffers(1, &r.shadowbuffer)
 	gl.BindFramebuffer(gl.FRAMEBUFFER, r.shadowbuffer)
@@ -482,20 +428,9 @@ func (r *RenderManager) LoadRenderParameters(viewPos y3d.Vec3) {
 	gl.NamedBufferSubData(r.renderParamsSSBO, 0, int(size), gl.Ptr(s))
 }
 
-func (r *RenderManager) BindFramebufferTextures() {
-	gl.BindTextureUnit(0, r.gPosition)
-	gl.BindTextureUnit(1, r.gNormal)
-	gl.BindTextureUnit(2, r.gAlbedoSpec)
-}
-
 func (r *RenderManager) DestroyFrameBuffer() {
-	gl.DeleteFramebuffers(1, &r.gBuffer)
 	gl.DeleteFramebuffers(1, &r.shadowbuffer)
 	gl.DeleteFramebuffers(1, &r.pickBuffer)
-	gl.DeleteTextures(1, &r.gNormal)
-	gl.DeleteTextures(1, &r.gPosition)
-	gl.DeleteTextures(1, &r.gAlbedoSpec)
-	gl.DeleteTextures(1, &r.gDepth)
 	gl.DeleteTextures(1, &r.shadowMap)
 	gl.DeleteTextures(1, &r.pickTexture)
 }
@@ -677,11 +612,6 @@ func (r *RenderManager) Destroy() {
 	gl.DeleteVertexArrays(1, &r.screenVao)
 	gl.DeleteBuffers(1, &r.screenVbo)
 	gl.DeleteBuffers(1, &r.screenVbo)
-	gl.DeleteFramebuffers(1, &r.gBuffer)
-	gl.DeleteTextures(1, &r.gNormal)
-	gl.DeleteTextures(1, &r.gPosition)
-	gl.DeleteTextures(1, &r.gAlbedoSpec)
-	gl.DeleteTextures(1, &r.gDepth)
 	gl.DeleteBuffers(1, &r.viewubo)
 	gl.DeleteBuffers(1, &r.renderParamsSSBO)
 	gl.DeleteVertexArrays(1, &r.linevao)
@@ -871,12 +801,12 @@ func (r *RenderManager) Draw() {
 	//gl.FrontFace(gl.CW)
 	r.GetLightsFromWorld()
 	r.ShadowPhase()
+	if r.EnablePicking {
+		r.PickPhase()
+	}
 	if r.ShowShadowMap {
 		r.RenderShadowMap()
 	} else {
-		if r.EnablePicking {
-			r.PickPhase()
-		}
 		r.EntitiesRenderPhase()
 	}
 	r.Window.GLSwap()
@@ -1023,22 +953,6 @@ func (r *RenderManager) AddLine(line [2]y3d.PVertex) error {
 	return CheckError()
 }
 
-func (r *RenderManager) CopyDepthToDefault() {
-	gl.BindFramebuffer(gl.READ_FRAMEBUFFER, r.gBuffer)
-	gl.BindFramebuffer(gl.DRAW_FRAMEBUFFER, 0)
-	gl.BlitFramebuffer(
-		0, 0,
-		int32(r.ViewPort[r.Stage].Width),
-		int32(r.ViewPort[r.Stage].Height),
-		0, 0,
-		int32(r.ViewPort[r.Stage].Width),
-		int32(r.ViewPort[r.Stage].Height),
-		gl.DEPTH_BUFFER_BIT,
-		gl.NEAREST,
-	)
-	gl.BindFramebuffer(gl.FRAMEBUFFER, 0)
-}
-
 func (r *RenderManager) Resize() {
 	fbW, fbH := r.Window.GLGetDrawableSize()
 	r.InitStage(DEFAULT_STAGE, y3d.Rect{
@@ -1077,7 +991,6 @@ func (r *RenderManager) HighlightPickedEntity() {
 	orientation := w.GetComponent(e, ywd.OrientationComponent).(y3d.Quaternion)
 	box := r.World.GetComponent(e, ywd.BoundingBoxComponent).(yphy.Box)
 	r.DrawGizmo(position, orientation, box.World.GetHalfSize().X)
-
 	if r.DrawBoundingBoxes {
 		matrix := box.RenderBoxMatrix()
 		matrixBytes := unsafe.Slice((*byte)(unsafe.Pointer(&matrix)), 64)

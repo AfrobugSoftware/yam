@@ -92,7 +92,21 @@ func (p *GBuffer) CreateGbuffer(width, height int32) error {
 	gl.BindFramebuffer(gl.FRAMEBUFFER, 0)
 	return nil
 }
-
+func (r *GBuffer) CopyDepthToDefault(width, height int32) {
+	gl.BindFramebuffer(gl.READ_FRAMEBUFFER, r.gBuffer)
+	gl.BindFramebuffer(gl.DRAW_FRAMEBUFFER, 0)
+	gl.BlitFramebuffer(
+		0, 0,
+		width,
+		height,
+		0, 0,
+		width,
+		height,
+		gl.DEPTH_BUFFER_BIT,
+		gl.NEAREST,
+	)
+	gl.BindFramebuffer(gl.FRAMEBUFFER, 0)
+}
 func (g *GBuffer) Destory() {
 	gl.DeleteFramebuffers(1, &g.gBuffer)
 	gl.DeleteTextures(1, &g.gNormal)

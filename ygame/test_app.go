@@ -500,6 +500,13 @@ func (t *TestApplication) UpdatePickedEntity() {
 	if im.GetKeyState(sdl.SCANCODE_D) == ycore.BUTTON_PRESSED || im.GetKeyState(sdl.SCANCODE_D) == ycore.BUTTON_HELD {
 		m.RightSpeed = speed
 	}
+	m.UpSpeed = 0
+	if im.GetKeyState(sdl.SCANCODE_K) == ycore.BUTTON_PRESSED || im.GetKeyState(sdl.SCANCODE_K) == ycore.BUTTON_HELD {
+		m.UpSpeed = -speed
+	}
+	if im.GetKeyState(sdl.SCANCODE_L) == ycore.BUTTON_PRESSED || im.GetKeyState(sdl.SCANCODE_L) == ycore.BUTTON_HELD {
+		m.UpSpeed = speed
+	}
 	m.RotSpeedPitch = 0
 	if im.GetKeyState(sdl.SCANCODE_U) == ycore.BUTTON_PRESSED || im.GetKeyState(sdl.SCANCODE_U) == ycore.BUTTON_HELD {
 		m.RotSpeedPitch = speed
