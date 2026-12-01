@@ -53,6 +53,7 @@ type InputManager struct {
 	MouseCage         y3d.Rect
 	TextInput         string
 	Controllers       map[int]*PadController
+	Editor            *Editor
 }
 
 func NewInputManager(window *sdl.Window, width, height int) *InputManager {
@@ -175,10 +176,15 @@ func (im *InputManager) ProcessInput() bool {
 	copy(im.PrevMouseKeyState[:], im.CurMouseKeyState[:])
 	clear(im.CurKeyState)
 	clear(im.ModKeyState[:])
-
 	im.ScrollWheelDir = 0
 	im.ScrollWheelPos = y3d.Vec3{}
 	for event := sdl.PollEvent(); event != nil; event = sdl.PollEvent() {
+		if im.Editor != nil {
+			processed := im.Editor.ImSDL.ProcessEvent(event)
+			if processed {
+				break
+			}
+		}
 		switch event.GetType() {
 		case sdl.QUIT:
 			return false

@@ -657,10 +657,10 @@ void main() {
 uniform mat4 ProjMtx;
 in vec2 Position; in vec2 UV; in vec4 Color;
 out vec2 Frag_UV; out vec4 Frag_Color;
-void main() { Frag_UV = UV; Frag_Color = Color; gl_Position = ProjMtx * vec4(Position, 0, 1); }`
+void main() { Frag_UV = UV; Frag_Color = Color; gl_Position = ProjMtx * vec4(Position, 0, 1); }` + "\x00"
 	ImguiFS = `#version 150
 uniform sampler2D Texture;
 in vec2 Frag_UV; in vec4 Frag_Color;
 out vec4 Out_Color;
-void main() { Out_Color = Frag_Color * texture(Texture, Frag_UV.st); }`
+void main() { Out_Color = Frag_Color * texture(Texture, Frag_UV.st); }` + "\x00"
 )

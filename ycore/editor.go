@@ -1,8 +1,7 @@
-package ygame
+package ycore
 
 import (
 	"unsafe"
-	"yam/ycore"
 
 	"github.com/AllenDang/cimgui-go/imgui"
 	"github.com/go-gl/gl/v4.3-core/gl"
@@ -126,7 +125,7 @@ func NewImguiGL(io imgui.IO) *ImguiGL {
 		imgui.BackendFlagsRendererHasTextures)
 	io.SetBackendRendererName("my-gl3")
 	r := &ImguiGL{}
-	r.prog = link(compile(ycore.ImguiVS, gl.VERTEX_SHADER), compile(ycore.ImguiFS, gl.FRAGMENT_SHADER))
+	r.prog = link(compile(ImguiVS, gl.VERTEX_SHADER), compile(ImguiFS, gl.FRAGMENT_SHADER))
 	r.locTex = gl.GetUniformLocation(r.prog, gl.Str("Texture\x00"))
 	r.locProj = gl.GetUniformLocation(r.prog, gl.Str("ProjMtx\x00"))
 
@@ -293,6 +292,10 @@ func NewEditor(win *sdl.Window) *Editor {
 		ImSDL: NewImguiSDL(*io, win),
 		ImGL:  NewImguiGL(*io),
 	}
+	err := CheckError()
+	if err != nil {
+		panic(err)
+	}
 	return e
 }
 func (e *Editor) NewFrame() {
@@ -302,6 +305,6 @@ func (e *Editor) Render() {
 	e.ImGL.Render(imgui.CurrentDrawData())
 }
 
-func (e *Editor) Destory() {
+func (e *Editor) Destroy() {
 	defer imgui.DestroyContext()
 }

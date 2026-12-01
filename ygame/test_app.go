@@ -9,6 +9,7 @@ import (
 	"yam/yui"
 	"yam/ywd"
 
+	"github.com/AllenDang/cimgui-go/imgui"
 	"github.com/veandco/go-sdl2/sdl"
 )
 
@@ -230,7 +231,7 @@ func (t *TestApplication) Update(deltaTime float64) {
 		ycore.PrintMemoryUsage()
 	}
 	t.ProcessInput(float32(deltaTime))
-
+	t.EditorFrame()
 	t.UpdatePickedEntity()
 	t.Scale()
 	t.AddBox()
@@ -546,6 +547,18 @@ func (t *TestApplication) UpdateCamera() {
 
 	//fmt.Printf("pos: %v\n", t.camPostiion)
 	//fmt.Printf("dir: %v\n", dir)
+}
+
+func (t *TestApplication) EditorFrame() {
+	t.engine.Editor.NewFrame()
+	imgui.NewFrame()
+
+	imgui.Begin("Debug")
+	imgui.Text("hello")
+	imgui.Button("Click me")
+	imgui.End()
+
+	imgui.Render()
 }
 
 func (t *TestApplication) Shutdown() {}

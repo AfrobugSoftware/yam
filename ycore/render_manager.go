@@ -798,7 +798,6 @@ func (r *RenderManager) EntitiesRenderPhase() {
 }
 
 func (r *RenderManager) Draw() {
-	//gl.FrontFace(gl.CW)
 	r.GetLightsFromWorld()
 	r.ShadowPhase()
 	if r.EnablePicking {
@@ -809,7 +808,7 @@ func (r *RenderManager) Draw() {
 	} else {
 		r.EntitiesRenderPhase()
 	}
-	r.Window.GLSwap()
+	//r.Window.GLSwap()
 }
 
 func (r *RenderManager) PickPhase() {

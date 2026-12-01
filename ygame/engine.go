@@ -1,7 +1,6 @@
 package ygame
 
 import (
-	"fmt"
 	"runtime"
 	"time"
 	"yam/ycore"
@@ -28,7 +27,7 @@ type Engine struct {
 	ForceRegistry *yphy.ForceRegistry
 	Window        *sdl.Window
 	Level         *Level //should this be here
-	Editor        *Editor
+	Editor        *ycore.Editor
 }
 
 var gEngine *Engine
@@ -62,7 +61,8 @@ func NewEngine(title string, width, height int32) (*Engine, error) {
 	gEngine.RenderManager.BoundingTree = yphy.NewOctree(gEngine.Level.World)
 	gEngine.ContactQueue = yphy.NewContactQueue()
 	gEngine.ForceRegistry = yphy.NewForceRegistry()
-	//gEngine.Editor = NewEditor(window)
+	gEngine.Editor = ycore.NewEditor(window)
+	gEngine.InputManager.Editor = gEngine.Editor
 	gEngine.RenderManager.Window = window
 	return gEngine, nil
 }
@@ -99,12 +99,15 @@ func (g *Engine) Update(dt float64) {
 
 func (g *Engine) Draw() {
 	g.RenderManager.Draw()
+	g.Editor.Render()
+	g.RenderManager.Window.GLSwap()
 }
 
 func (g *Engine) Run() {
 	defer g.Quit()
 	last := time.Now()
 	for g.InputManager.ProcessInput() {
+
 		now := time.Now()
 		dt := float32(now.Sub(last).Seconds())
 		if dt <= 0 {
@@ -113,9 +116,6 @@ func (g *Engine) Run() {
 		last = now
 		g.Update(float64(dt))
 		g.Draw()
-
-		title := fmt.Sprintf("Kiwi island; fps: %.2f", 1/dt)
-		g.Window.SetTitle(title)
 	}
 }
 
@@ -124,5 +124,6 @@ func (g *Engine) Quit() {
 		g.App.Shutdown()
 	}
 	g.RenderManager.Destroy()
+	g.Editor.Destroy()
 	sdl.Quit()
 }
