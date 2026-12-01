@@ -59,15 +59,10 @@ func UpdateHierarchyTransform(w *ywd.World, root ywd.EntityId) {
 
 func UpdateHierarchyBoundingVolume(w *ywd.World, root ywd.EntityId) {
 	stack := []ywd.EntityId{root}
-	visited := map[ywd.EntityId]bool{}
 	order := []ywd.EntityId{}
 	for len(stack) > 0 {
 		n := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
-		if _, v := visited[n]; v {
-			continue
-		}
-		visited[n] = true
 		order = append(order, n)
 		if w.HasComponent(n, ywd.HierarchyComponent) {
 			h := w.GetComponent(n, ywd.HierarchyComponent).(ywd.Hierarchy)

@@ -28,6 +28,7 @@ type Engine struct {
 	ForceRegistry *yphy.ForceRegistry
 	Window        *sdl.Window
 	Level         *Level //should this be here
+	Editor        *Editor
 }
 
 var gEngine *Engine
@@ -61,6 +62,7 @@ func NewEngine(title string, width, height int32) (*Engine, error) {
 	gEngine.RenderManager.BoundingTree = yphy.NewOctree(gEngine.Level.World)
 	gEngine.ContactQueue = yphy.NewContactQueue()
 	gEngine.ForceRegistry = yphy.NewForceRegistry()
+	//gEngine.Editor = NewEditor(window)
 	gEngine.RenderManager.Window = window
 	return gEngine, nil
 }

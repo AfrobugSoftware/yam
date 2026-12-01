@@ -23,13 +23,8 @@ func (b Box) Pick(ray y3d.Ray) (bool, y3d.Vec3) {
 }
 
 func (b Box) Transform(m y3d.Mat4) Collider {
-	translate := y3d.Vec3{
-		X: m[12],
-		Y: m[13],
-		Z: m[14],
-	}
-	max := y3d.Add(b.Local.Max, translate)
-	min := y3d.Add(b.Local.Min, translate)
+	max := m.MulVec3W(b.Local.Max)
+	min := m.MulVec3W(b.Local.Min)
 	b.World = y3d.AABB{
 		Min: min,
 		Max: max,
