@@ -210,8 +210,6 @@ func (r *ImguiGL) Render(dd *imgui.DrawData) {
 	gl.GetIntegerv(gl.VIEWPORT, &lastViewport[0])
 	blend, cull, depth, scissor := gl.IsEnabled(gl.BLEND), gl.IsEnabled(gl.CULL_FACE),
 		gl.IsEnabled(gl.DEPTH_TEST), gl.IsEnabled(gl.SCISSOR_TEST)
-
-	// Texture create/update/destroy requests (font atlas grows on demand)
 	if texs := dd.Textures(); texs.Size > 0 {
 		for i, t := range texs.Slice() {
 			_ = i

@@ -50,8 +50,9 @@ layout(std140, binding = 4) uniform vp {
 struct light {
 	vec4 pos;
 	vec4 color;
-	float radius;
-	float inner_radius;
+	float constant;
+	float linear;
+	float exponential;
 	uint flag;
 };
 
@@ -114,8 +115,9 @@ in data {
 struct light {
 	vec4 pos;
 	vec4 color;
-	float radius;
-	float inner_radius;
+	float constant;
+	float linear;
+	float exponential;
 	uint flag;
 };
 
@@ -175,13 +177,21 @@ float shadow_factor(vec4 light_pos, float bias) {
 	return 1.0 - lit / 9.0;
 }
 
+//factor this so it works for point light and directional lights
 vec4 calculate_bling_phong(int light_index, vec4 color) {
-	vec3 light_direction = normalize(vec3(render_params.l[light_index].pos) - fs_in.pos);
+	vec3 light_direction;
+	light l = render_params.l[light_index];
+	if((l.flag&(1 << 0)) != 0){
+		light_direction = normalize(vec3(l.pos) - fs_in.pos);
+	}
+	else if((l.flag&(1 << 1)) != 0) {
+		light_direction = normalize(vec3(-l.pos));
+	}
 	vec3 view_direction = normalize(render_params.view_pos - fs_in.pos);
 	vec3 halfway_direction = normalize(light_direction + view_direction);
 	vec3 normal = normalize(fs_in.normal);
 	float ndl = dot(normal, light_direction);
-	float bias = mix(0.0025, 0.0, ndl);  
+	float bias = mix(0.00025, 0.0, ndl);  
 	float shadow = shadow_factor(fs_in.light_space_position, bias);
 
 	float specular_factor = pow(max(dot(normal, halfway_direction), 0.0), 64.0);
@@ -191,7 +201,7 @@ vec4 calculate_bling_phong(int light_index, vec4 color) {
 	vec4 diffuse = render_params.l[light_index].color * diffuse_factor;
 	vec4 ambient = render_params.l[light_index].color * 0.025;
 
-	vec4 lighting = ((1.0 - shadow) * (diffuse + specular)) * color; 
+	vec4 lighting = ((1.0 - shadow) * (ambient + diffuse + specular)) * color; 
 	return lighting;
 }
 
@@ -388,7 +398,7 @@ layout(std430,binding = 4) buffer render_parameters {
 	vec3 view_pos;
 	float game_time;
 	mat4 shadow_matrix;
-	light l[128];
+	light l[20];
 }render_params;
 
 out data{
@@ -429,7 +439,7 @@ layout(std430,binding = 4) buffer render_parameters {
 	vec3 view_pos;
 	float game_time;
 	mat4 shadow_matrix;
-	light l[128];
+	light l[20];
 }render_params;
 
 uniform float min_pixels_between_cells = 2.0;

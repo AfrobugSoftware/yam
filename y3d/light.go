@@ -1,11 +1,7 @@
 package y3d
 
-import (
-	"math"
-)
-
 const (
-	POINT_LIGHT = iota
+	POINT_LIGHT = 1 << iota
 	DIR_LIGHT
 	SPOT_LIGHT
 	AMBIENT_LIGHT
@@ -21,19 +17,26 @@ const (
 type Light struct {
 	Pos         Vec4
 	Color       Vec4
-	Radius      float32
-	InnerRadius float32
+	Constant    float32
+	Linear      float32
+	Exponential float32
 	Flag        uint32
 }
 
-func (l *Light) CalculateRadius(constant, linear, quadratic, darkIntensity float32) {
-	lmax := max(l.Color.X, l.Color.Y, l.Color.Z)
-	l.Radius = (-linear + float32(math.Sqrt(float64(linear*
-		linear-
-		4*quadratic*(constant-darkIntensity*lmax))))) /
-		(2 * quadratic)
+func (l *Light) GetTransform() Mat4 {
+	switch l.Flag {
+	case l.Flag & POINT_LIGHT:
+		return LookAt(Vec3{l.Pos.X, l.Pos.Y, l.Pos.Z}, Vec3{}, UNIT_Y)
+	case l.Flag & DIR_LIGHT:
+		return LookAt(Vec3{}, Vec3{}, UNIT_Y)
+	}
+	return Identity
 }
 
-func (l *Light) GetTransform() Mat4 {
-	return Mat4{}
+func (p *Light) SetFlag(flag uint32) {
+	p.Flag |= flag
+}
+
+func (p *Light) ClearFlag(flag uint32) {
+	p.Flag &^= flag
 }

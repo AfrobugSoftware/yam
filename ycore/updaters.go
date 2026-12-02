@@ -1,7 +1,6 @@
 package ycore
 
 import (
-	"slices"
 	"sync"
 	"yam/y3d"
 	"yam/yphy"
@@ -71,8 +70,8 @@ func UpdateHierarchyBoundingVolume(w *ywd.World, root ywd.EntityId) {
 			}
 		}
 	}
-	slices.Reverse(order)
-	for _, e := range order {
+	for i := len(order) - 1; i > 0; i-- {
+		e := order[i]
 		transform := w.GetComponent(e, ywd.TransformComponent).(y3d.Transform)
 		box := w.GetComponent(e, ywd.BoundingBoxComponent).(yphy.Box)
 		box = box.Transform(transform.World).(yphy.Box)

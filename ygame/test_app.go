@@ -27,6 +27,8 @@ type TestApplication struct {
 	useCam        bool
 	drag          *yphy.DragForce
 	forceRegistry *yphy.ForceRegistry
+	lightPitch    float32
+	lightYaw      float32
 }
 
 func (t *TestApplication) Startup(e *Engine) {
@@ -72,7 +74,7 @@ func (t *TestApplication) Startup(e *Engine) {
 	t.font = yui.NewFont(12, t.engine.RenderManager.PixelPerInch,
 		"assets/fonts/Mina-Regular.ttf")
 	//t.TestUI() // test ui
-	t.TestAbsolutePositioning()
+	//t.TestAbsolutePositioning()
 	t.LevelTest() //level test
 }
 func (t *TestApplication) TestAbsolutePositioning() {
@@ -246,28 +248,32 @@ func (t *TestApplication) Update(deltaTime float64) {
 func (t *TestApplication) UpdateLight(dt float32) {
 	im := t.engine.InputManager
 	w := t.engine.RenderManager.World
-	speed := 10
+	speed := float32(50)
 	l := w.GetComponent(t.light, ywd.LightComponent).(y3d.Light)
-	pos := y3d.Vec3{X: l.Pos.X, Y: l.Pos.Y, Z: l.Pos.Z}
 	if im.GetKeyState(sdl.SCANCODE_1) == ycore.BUTTON_PRESSED || im.GetKeyState(sdl.SCANCODE_1) == ycore.BUTTON_HELD {
-		pos = pos.AddScale(y3d.UNIT_Y, float32(speed)*dt)
+		t.lightPitch += float32(y3d.ToRadians(float64(speed*dt))) * 0.5
 	}
 	if im.GetKeyState(sdl.SCANCODE_2) == ycore.BUTTON_PRESSED || im.GetKeyState(sdl.SCANCODE_2) == ycore.BUTTON_HELD {
-		pos = pos.AddScale(y3d.UNIT_Y, float32(-speed)*dt)
+		t.lightPitch -= float32(y3d.ToRadians(float64(speed*dt))) * 0.5
 	}
 	if im.GetKeyState(sdl.SCANCODE_3) == ycore.BUTTON_PRESSED || im.GetKeyState(sdl.SCANCODE_3) == ycore.BUTTON_HELD {
-		pos = pos.AddScale(y3d.UNIT_X, float32(speed)*dt)
+		t.lightYaw += float32(y3d.ToRadians(float64(speed*dt))) * 0.5
 	}
 	if im.GetKeyState(sdl.SCANCODE_4) == ycore.BUTTON_PRESSED || im.GetKeyState(sdl.SCANCODE_4) == ycore.BUTTON_HELD {
-		pos = pos.AddScale(y3d.UNIT_X, float32(-speed)*dt)
+		t.lightYaw -= float32(y3d.ToRadians(float64(speed*dt))) * 0.5
 	}
-	if im.GetKeyState(sdl.SCANCODE_5) == ycore.BUTTON_PRESSED || im.GetKeyState(sdl.SCANCODE_5) == ycore.BUTTON_HELD {
-		pos = pos.AddScale(y3d.UNIT_Z, float32(speed)*dt)
+	if t.lightPitch > float32(y3d.ToRadians(89.0)) {
+		t.lightPitch = float32(y3d.ToRadians(89.0))
+	} else if t.lightPitch < -float32(y3d.ToRadians(89.0)) {
+		t.lightPitch = -float32(y3d.ToRadians(89.0))
 	}
-	if im.GetKeyState(sdl.SCANCODE_6) == ycore.BUTTON_PRESSED || im.GetKeyState(sdl.SCANCODE_6) == ycore.BUTTON_HELD {
-		pos = pos.AddScale(y3d.UNIT_Z, float32(-speed)*dt)
-	}
-	l.Pos = y3d.Vec4{X: pos.X, Y: pos.Y, Z: pos.Z, W: 1.0}
+	//fmt.Printf("pitch: %.2f yaw: %.2f\n", t.lightPitch, t.lightYaw)
+	dir := y3d.Normalize(y3d.Vec3{
+		X: float32(math.Cos(float64(t.lightYaw)) * math.Cos(float64(t.lightPitch))),
+		Y: float32(math.Sin(float64(t.lightPitch))),
+		Z: float32(math.Sin(float64(t.lightYaw)) * math.Cos(float64(t.lightPitch))),
+	})
+	l.Pos = y3d.Vec4{X: dir.X, Y: dir.Y, Z: dir.Z, W: 1.0}
 	w.SetComponent(t.light, ywd.LightComponent, l)
 }
 
@@ -285,6 +291,16 @@ func (t *TestApplication) CreateLight() {
 			W: 1.0,
 		},
 	}
+	l.SetFlag(y3d.DIR_LIGHT)
+	t.lightYaw = 4.24
+	t.lightPitch = -0.23
+	dir := y3d.Normalize(y3d.Vec3{
+		X: float32(math.Cos(float64(t.lightYaw)) * math.Cos(float64(t.lightPitch))),
+		Y: float32(math.Sin(float64(t.lightPitch))),
+		Z: float32(math.Sin(float64(t.lightYaw)) * math.Cos(float64(t.lightPitch))),
+	})
+	//l.Pos = y3d.Vec4{X: 0, Y: -1, Z: 0, W: 1}
+	l.Pos = y3d.Vec4{X: dir.X, Y: dir.Y, Z: dir.Z, W: 1.0}
 	w := t.engine.RenderManager.World
 	t.light = w.NewEntity()
 	w.AddComponent(t.light, ywd.LightComponent, l)

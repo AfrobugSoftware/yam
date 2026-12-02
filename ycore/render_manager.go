@@ -57,7 +57,7 @@ const (
 )
 
 const (
-	MAX_LIGHTS                    = 127
+	MAX_LIGHTS                    = 20
 	MAX_VERTICES                  = 100000
 	MAX_INSTANCES                 = 100000
 	MAX_DRAW_COMMAND              = 10000
@@ -75,7 +75,7 @@ type RenderParameters struct {
 	ViewPos      y3d.Vec3
 	GameTime     float32
 	shadowMatrix y3d.Mat4
-	Lights       [128]y3d.Light
+	Lights       [MAX_LIGHTS]y3d.Light
 }
 
 type Renderable struct {
@@ -270,7 +270,7 @@ func NewRenderManager(window *sdl.Window, width, height int) *RenderManager {
 
 	rm.Far[SHADOW_STAGE] = 1000
 	rm.Near[SHADOW_STAGE] = 0.1
-	size := 10
+	size := 15
 	rm.InitStage(SHADOW_STAGE, y3d.Rect{
 		X:      0,
 		Y:      0,
@@ -1127,10 +1127,10 @@ func (r *RenderManager) CreateLightViewForShadow() {
 		return
 	}
 	l := r.Lights[0] //for now just the 0 index
-	r.View3D[SHADOW_STAGE] = y3d.LookAt(y3d.Vec3{
+	r.View3D[SHADOW_STAGE] = y3d.LookAt(y3d.Vec3{}, y3d.Vec3{
 		X: l.Pos.X,
 		Y: l.Pos.Y,
-		Z: l.Pos.Z}, y3d.Vec3{Z: 0}, y3d.UNIT_Y)
+		Z: l.Pos.Z}, y3d.UNIT_Y)
 }
 
 func (r *RenderManager) GetLightsFromWorld() {
