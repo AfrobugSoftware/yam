@@ -28,24 +28,13 @@ type Octree struct {
 	World       *ywd.World
 	Children    [8]*Octree
 	Entites     []ywd.EntityId
+	BVH         *BVHNode
 	Ground      ywd.EntityId //used for the ground plan for testing
 	BoundingBox y3d.AABB
 	Parent      *Octree
-	Position    int
+	Index       int
 }
 
-func (o *Octree) UpdateBoundingBox(world y3d.Mat4) {
-	box := y3d.AABB{
-		Min: world.MulVec3(o.BoundingBox.Min),
-		Max: world.MulVec3(o.BoundingBox.Max),
-	}
-	o.BoundingBox = box
-	for i := range o.Children {
-		if o.Children[i] != nil {
-			o.Children[i].UpdateBoundingBox(world)
-		}
-	}
-}
 func (o *Octree) IsLeaf() bool {
 	return o.Children[0] == nil
 }
@@ -53,7 +42,22 @@ func (o *Octree) IsLeaf() bool {
 func (o *Octree) SetRelationship(r, p *Octree, pos int) {
 	o.Root = r
 	o.Parent = p
-	o.Position = pos
+	o.Index = pos
+}
+
+func (o *Octree) GetChildIndex(center y3d.Vec3) int {
+	index := 0
+	position := o.BoundingBox.GetCenter()
+	if position.X > center.X {
+		index += 1
+	}
+	if position.Y > center.Y {
+		index += 2
+	}
+	if position.Z > center.Z {
+		index += 4
+	}
+	return index
 }
 
 func (o *Octree) CalculateBoundingBox() {
@@ -83,9 +87,9 @@ func (o *Octree) CalculateBoundingBox() {
 
 func NewOctree(w *ywd.World) *Octree {
 	return &Octree{
-		World:    w,
-		Entites:  make([]ywd.EntityId, 0),
-		Position: -1,
+		World:   w,
+		Entites: make([]ywd.EntityId, 0),
+		Index:   -1,
 	}
 }
 
@@ -127,8 +131,10 @@ func (o *Octree) InitChild(pos int) {
 		Entites:     make([]ywd.EntityId, 0), //allocate every frame
 		BoundingBox: aabb,
 		Parent:      o,
-		Position:    pos,
+		Index:       pos,
 		Root:        o.Root,
+		BVH: NewSphereBVHNode(o.World, nil, nil, nil,
+			Sphere{}, ywd.NullEntity),
 	}
 
 }

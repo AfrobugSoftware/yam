@@ -38,3 +38,13 @@ func (p Plane) GetColliderType() ColliderType {
 }
 func (p Plane) GenerateContact(c Collider, cq *ContactQueue) {
 }
+
+func (b Plane) GetSize() float32 {
+	return 0
+}
+func (p Plane) Growth(a Collider) float32 {
+	return 0
+}
+func (bb Plane) Grow(a, b Collider) Collider {
+	return bb
+}

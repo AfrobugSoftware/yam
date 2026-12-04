@@ -88,7 +88,9 @@ func (g *Engine) Update(dt float64) {
 	yphy.IntegrateParticles(g.RenderManager.World, float32(dt))
 	yphy.IntegrateRigidBodies(g.RenderManager.World, float32(dt))
 	ycore.UpdateMovement(g.RenderManager.World, float32(dt))
+	//	ycore.UpdateGS(g.RenderManager.World) //this should replace UpdateTransform
 	ycore.UpdateTranform(g.RenderManager.World)
+	ycore.UpdateColliders(g.RenderManager.World)
 	ycore.UpdateAnimation(g.RenderManager.World, float32(dt))
 
 	//remove the bounding tree from renderer

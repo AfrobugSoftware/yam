@@ -115,6 +115,20 @@ func UpdateTranform(w *ywd.World) {
 	wg.Wait()
 }
 
+func UpdateColliders(w *ywd.World) {
+	entites := w.Query(ywd.ColliderComponent,
+		ywd.TransformComponent)
+	for _, e := range entites {
+		wg.Go(func() {
+			collider := w.GetComponent(e, ywd.ColliderComponent).(yphy.Collider)
+			transform := w.GetComponent(e, ywd.TransformComponent).(y3d.Transform)
+			collider = collider.Transform(transform.World)
+			w.SetComponent(e, ywd.ColliderComponent, collider)
+		})
+	}
+	wg.Wait()
+}
+
 func UpdateMovement(w *ywd.World, deltaTime float32) {
 	entites := w.Query(ywd.MoveComponent,
 		ywd.PositionComponent,

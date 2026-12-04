@@ -8,6 +8,8 @@ import (
 )
 
 type PipelineType string
+
+// turn this into an interface instead of a struct with a draw function variable
 type Pipeline struct {
 	Name          PipelineType
 	Entites       []ywd.EntityId

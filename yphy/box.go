@@ -32,6 +32,13 @@ func (b Box) Transform(m y3d.Mat4) Collider {
 	return b
 }
 
+func (b Box) GetSize() float32 {
+	return 0
+}
+func (bb Box) Grow(a, b Collider) Collider {
+	return bb
+}
+
 func (b Box) TransformScale(p, s y3d.Vec3) Box {
 	m := y3d.Mat4{
 		s.X, 0, 0, 0,
@@ -62,6 +69,10 @@ func (b Box) Intersects(c Collider) bool {
 		return b.World.IntersectsSphere(t.World)
 	}
 	return false
+}
+
+func (b Box) Growth(a Collider) float32 {
+	return 0
 }
 
 func (b Box) GenerateContact(c Collider, cq *ContactQueue) {

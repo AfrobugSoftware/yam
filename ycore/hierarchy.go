@@ -6,49 +6,154 @@ import (
 	"yam/ywd"
 )
 
-func RenderSceneGraph(w *ywd.World, r *RenderManager, root ywd.EntityId) {
+func RenderSceneGraph(r *RenderManager) {
+	w := r.World
 	vm := r.VertextManager
 	q := make([]ywd.EntityId, 0, 1000)
-	q = append(q, root)
+	roots := w.Query(ywd.RootComponent)
+	q = append(q, roots...)
+	planes := r.GetFrustumPlanes()
+	mats := make([]y3d.Mat4, 0, 1000)
+	rs := make([]PerObjectRenderState, 0, 1000)
+	tags := make([]uint32, 0, 1000)
 	for len(q) > 0 {
-		f := q[0]
+		e := q[0]
 		q = q[1:]
-		box := w.GetComponent(f, ywd.BoundingBoxComponent).(yphy.Box)
-		c := r.GetFrustumPlanes()
-		if !box.IsVisiable(c) {
+		box := w.GetComponent(e, ywd.BoundingBoxComponent).(yphy.Box)
+		if !box.IsVisiable(planes) {
 			continue
 		}
-		if w.HasComponent(f, ywd.HierarchyComponent) {
-			hierarchy := w.GetComponent(f, ywd.HierarchyComponent).(ywd.Hierarchy)
+		if w.HasComponent(e, ywd.HierarchyComponent) {
+			hierarchy := w.GetComponent(e, ywd.HierarchyComponent).(ywd.Hierarchy)
 			q = append(q, hierarchy.Children...)
 		}
-		if w.HasComponent(f, ywd.RenderableComponent, ywd.TransformComponent) {
-			renderable := w.GetComponent(f, ywd.RenderableComponent).(Renderable)
+		if w.HasComponent(e, ywd.RenderableComponent, ywd.TransformComponent) {
+			renderable := w.GetComponent(e, ywd.RenderableComponent).(Renderable)
 			v, err := vm.GetCache(renderable.VertexType, renderable.VertexCacheId)
 			if err != nil {
 				continue //no cache for this entity
 			}
-			transform := w.GetComponent(f, ywd.TransformComponent).(y3d.Transform)
-			if w.HasComponent(f, ywd.InstanceComponent) {
-				instances := r.World.GetComponent(f, ywd.InstanceComponent).([]ywd.EntityId)
-				renderable.DrawCmd.InstanceCount = uint32(len(instances))
-				mats := make([]y3d.Mat4, len(instances))
-				rs := make([]PerObjectRenderState, len(instances))
-				tags := make([]uint32, len(instances))
-				for i, ie := range instances {
-					mats[i] = r.World.GetComponent(ie, ywd.TransformComponent).(y3d.Transform).World
-					rs[i] = renderable.RenderParams
-					tags[i] = uint32(ie)
+			v.ShadowMap = r.shadowMap //adds the shadow map to cache at binding point 15
+			if w.HasComponent(e, ywd.InstanceComponent) {
+				instances := r.World.GetComponent(e, ywd.InstanceComponent).([]ywd.EntityId)
+				for _, ie := range instances {
+					if !w.IsEntity(ie) {
+						//entity has been removed
+						continue
+					}
+					box := w.GetComponent(ie, ywd.BoundingBoxComponent).(yphy.Box)
+					if !box.IsVisiable(planes) {
+						continue
+					}
+					if w.HasComponent(ie, ywd.SkeletonComponent) {
+						s := r.World.GetComponent(ie, ywd.SkeletonComponent).(*Skeleton)
+						idx, err := v.AddSkeleton(s)
+						if err != nil {
+							panic(err)
+						}
+						renderable.RenderParams.BaseJointIdx = uint32(idx)
+						renderable.RenderParams.SetFlag(FLAG_ANIMATED)
+					}
+					if r.World.HasComponent(ie, ywd.PbrMaterialComponent) {
+						//if we have textures for materials bound to this entity
+						nrs := renderable.RenderParams
+						//have only one source of truth for textures
+						pbrs := w.GetComponent(ie, ywd.PbrMaterialComponent).([]PbrMaterial)
+						if len(pbrs) > 0 {
+							pbr := pbrs[0]
+							t, err := v.AddTexture(pbr.Albeo)
+							if err == nil {
+								nrs.SetFlag(FLAG_TEXTURED_ALBEO)
+								nrs.Tex1 = uint32(t)
+							}
+							t, err = v.AddTexture(pbr.Specular)
+							if err == nil {
+								nrs.SetFlag(FLAG_TEXTURED_SPECULAR)
+								nrs.Tex2 = uint32(t)
+							}
+							t, err = v.AddTexture(pbr.NormalMap)
+							if err == nil {
+								nrs.SetFlag(FLAG_TEXTURED_NORMAL)
+								nrs.Tex1 = uint32(t)
+							}
+							rs = append(rs, nrs)
+						}
+					} else {
+						rs = append(rs, renderable.RenderParams)
+					}
+					mats = append(mats, r.World.GetComponent(ie, ywd.TransformComponent).(y3d.Transform).World)
+					tags = append(tags, uint32(ie))
 				}
+				renderable.DrawCmd.InstanceCount = uint32(len(mats))
 				v.AddInstances(&renderable.DrawCmd)
 				v.AddRenderState(int(renderable.DrawCmd.BaseInstance), rs...)
 				v.AddMatrix(int(renderable.DrawCmd.BaseInstance), mats...)
 				v.AddTag(int(renderable.DrawCmd.BaseInstance), tags...)
+				rs = rs[:0]
+				mats = mats[:0]
+				tags = tags[:0]
 			} else {
+				box := w.GetComponent(e, ywd.BoundingBoxComponent).(yphy.Box)
+				if !box.IsVisiable(planes) {
+					continue
+				}
+				transform := w.GetComponent(e, ywd.TransformComponent).(y3d.Transform)
 				v.AddInstances(&renderable.DrawCmd)
 				v.AddMatrix(int(renderable.DrawCmd.BaseInstance), transform.World) //this needs to be world
-				v.AddRenderState(int(renderable.DrawCmd.BaseInstance), renderable.RenderParams)
-				v.AddTag(int(renderable.DrawCmd.BaseInstance), uint32(f))
+				if w.HasComponent(e, ywd.SkeletonComponent) {
+					s := r.World.GetComponent(e, ywd.SkeletonComponent).(*Skeleton)
+					idx, err := v.AddSkeleton(s)
+					if err != nil {
+						panic(err)
+					}
+					renderable.RenderParams.BaseJointIdx = uint32(idx)
+					renderable.RenderParams.SetFlag(FLAG_ANIMATED)
+				}
+				if w.HasComponent(e, ywd.PbrMaterialComponent) {
+					//if we have textures for materials bound to this entity
+					//TODO: add a layer of indirection so that the textures can have a single source of truth
+					nrs := renderable.RenderParams
+					pbrs := w.GetComponent(e, ywd.PbrMaterialComponent).([]PbrMaterial)
+					var pbr PbrMaterial
+					if len(pbrs) > 0 {
+						pbr = pbrs[0]
+						t, err := v.AddTexture(pbr.Albeo)
+						if err == nil {
+							nrs.SetFlag(FLAG_TEXTURED_ALBEO)
+							nrs.Tex1 = uint32(t)
+						}
+						t, err = v.AddTexture(pbr.Specular)
+						if err == nil {
+							nrs.SetFlag(FLAG_TEXTURED_SPECULAR)
+							nrs.Tex2 = uint32(t)
+						}
+						t, err = v.AddTexture(pbr.NormalMap)
+						if err == nil {
+							nrs.SetFlag(FLAG_TEXTURED_NORMAL)
+							nrs.Tex3 = uint32(t)
+						}
+						if r.World.HasComponent(e, ywd.PbrMaterialDataComponent) {
+							pbrDat := r.World.GetComponent(e, ywd.PbrMaterialDataComponent).([]PbrMaterialData)
+							indx, err := v.AddPbrMaterialData(pbrDat...)
+							if err != nil {
+								panic(err)
+							}
+							nrs.BasePbrMatIdx = uint32(indx)
+						}
+						v.AddRenderState(int(renderable.DrawCmd.BaseInstance), nrs)
+					}
+				} else {
+					if w.HasComponent(e, ywd.PbrMaterialDataComponent) {
+						pbrDat := r.World.GetComponent(e, ywd.PbrMaterialDataComponent).([]PbrMaterialData)
+						indx, err := v.AddPbrMaterialData(pbrDat...)
+						if err != nil {
+							panic(err)
+						}
+						renderable.RenderParams.BasePbrMatIdx = uint32(indx)
+					}
+					v.AddRenderState(int(renderable.DrawCmd.BaseInstance), renderable.RenderParams)
+				}
+				v.AddTag(int(renderable.DrawCmd.BaseInstance), uint32(e))
 			}
 			v.AddDrawCommand(renderable.DrawCmd)
 		}

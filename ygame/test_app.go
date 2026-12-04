@@ -1,6 +1,7 @@
 package ygame
 
 import (
+	"fmt"
 	"math"
 	"yam/y3d"
 	"yam/ycore"
@@ -299,7 +300,6 @@ func (t *TestApplication) CreateLight() {
 		Y: float32(math.Sin(float64(t.lightPitch))),
 		Z: float32(math.Sin(float64(t.lightYaw)) * math.Cos(float64(t.lightPitch))),
 	})
-	//l.Pos = y3d.Vec4{X: 0, Y: -1, Z: 0, W: 1}
 	l.Pos = y3d.Vec4{X: dir.X, Y: dir.Y, Z: dir.Z, W: 1.0}
 	w := t.engine.RenderManager.World
 	t.light = w.NewEntity()
@@ -570,10 +570,20 @@ func (t *TestApplication) EditorFrame() {
 	imgui.NewFrame()
 
 	imgui.Begin("Debug")
-	imgui.Text("hello")
-	imgui.Button("Click me")
+	if imgui.Button("toggle shadow map") {
+		t.engine.RenderManager.ShowShadowMap = !t.engine.RenderManager.ShowShadowMap
+	}
 	imgui.End()
 
+	if t.pickedEntity != ywd.NullEntity {
+		imgui.Begin("Entity")
+		imgui.Text(fmt.Sprintf("entity - %d", t.pickedEntity))
+		imgui.End()
+	}
+	if t.light != ywd.NullEntity {
+		imgui.Begin("Directional light")
+		imgui.End()
+	}
 	imgui.Render()
 }
 

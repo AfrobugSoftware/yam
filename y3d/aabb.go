@@ -24,7 +24,7 @@ type AABB struct {
 	Max Vec3
 }
 
-func FromPoints(verts []Vec3) AABB {
+func AABBFromPoints(verts []Vec3) AABB {
 	if len(verts) == 0 {
 		return UnitAABB
 	}

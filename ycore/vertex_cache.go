@@ -95,6 +95,7 @@ type VertexCache struct {
 	Samplers          []int32
 	Units             int32
 	ShadowMap         uint32
+	EnviromentMap     uint32
 	Format            []VertexFormat
 	SkinManager       *TextureManager
 	VManager          *VertexCacheManager
@@ -417,8 +418,8 @@ func (v *VertexCache) AddMatrix(baseInstance int, world ...y3d.Mat4) error {
 		hold[13] = 0
 		hold[14] = 0
 		out[i].normal = hold
-		(&out[i].normal).Invert()
-		(&out[i].normal).Transpose()
+		out[i].normal.Invert()
+		out[i].normal.Transpose()
 	}
 	count := int(unsafe.Sizeof(outObject{})) * len(world)
 	addr := unsafe.Pointer(reflect.ValueOf(out).Index(0).UnsafeAddr())
@@ -454,6 +455,9 @@ func (v *VertexCache) AddTexture(texId uint32) (int, error) {
 func (v *VertexCache) BindTextures() {
 	if v.ShadowMap != 0 {
 		gl.BindTextureUnit(SHADOWMAP_UNIT_BINING, v.ShadowMap)
+	}
+	if v.EnviromentMap != 0 {
+		gl.BindTextureUnit(ENVIROMENTMAP_UNIT_BINDING, v.EnviromentMap)
 	}
 	if len(v.Textures) == 0 {
 		return
@@ -496,6 +500,7 @@ func (v *VertexCache) DrawCache() {
 		v.Textures = v.Textures[:0]
 		v.Samplers = v.Samplers[:0]
 		v.ShadowMap = 0
+		v.EnviromentMap = 0
 	}
 }
 

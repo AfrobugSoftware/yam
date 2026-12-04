@@ -37,6 +37,7 @@ const (
 
 const TEXTURE_UNITS_LOCATION = 5
 const SHADOWMAP_UNIT_BINING = 15
+const ENVIROMENTMAP_UNIT_BINDING = 16
 
 // UBO
 const (
@@ -697,10 +698,10 @@ func (r *RenderManager) SetViewMat(m y3d.Mat4, stage int) {
 	r.View3D[stage] = m
 	m.Invert()
 	r.InverseView3D[stage] = m
+	r.CreateLightViewForShadow()
 }
 
 func (r *RenderManager) ShadowPhase() {
-	r.CreateLightViewForShadow()
 	r.SetStage(MODE_3D_ORTHO, SHADOW_STAGE)
 	gl.BindFramebuffer(gl.FRAMEBUFFER, r.shadowbuffer)
 	gl.Clear(gl.DEPTH_BUFFER_BIT)
@@ -748,25 +749,24 @@ func (r *RenderManager) GetConnersOfView() []y3d.Vec3 {
 	aspect := r.AspectRatio[DEFAULT_STAGE]
 
 	tanHalf := float32(math.Tan(float64(fov / 2)))
+	nearX := near * tanHalf * aspect
+	nearY := near * tanHalf
+	nearZ := near
 
-	yTop := near * tanHalf
-	yBottom := -yTop
-	xTop := yTop * aspect
-	xBottom := -xTop
-	fyTop := far * tanHalf
-	fyBottom := -fyTop
-	fxTop := fyTop * aspect
-	fxBottom := -fxTop
+	farX := far * tanHalf * aspect
+	farY := far * tanHalf
+	farZ := far
 
 	return []y3d.Vec3{
-		{X: xBottom, Y: yBottom, Z: -near},
-		{X: xTop, Y: yBottom, Z: -near},
-		{X: xTop, Y: yTop, Z: -near},
-		{X: xBottom, Y: yTop, Z: -near},
-		{X: fxBottom, Y: fyBottom, Z: -far},
-		{X: fxTop, Y: fyBottom, Z: -far},
-		{X: fxTop, Y: fyTop, Z: -far},
-		{X: fxBottom, Y: fyTop, Z: -far},
+		{X: -nearX, Y: nearY, Z: nearZ},  //near top left
+		{X: -nearX, Y: -nearY, Z: nearZ}, //near bottom left
+		{X: nearX, Y: nearY, Z: nearZ},   //near top right
+		{X: nearX, Y: -nearY, Z: nearZ},  // near bottom right
+
+		{X: -farX, Y: farY, Z: farZ},
+		{X: -farX, Y: -farY, Z: farZ},
+		{X: farX, Y: farY, Z: farZ},
+		{X: farX, Y: -farY, Z: farZ},
 	}
 }
 
@@ -1126,11 +1126,55 @@ func (r *RenderManager) CreateLightViewForShadow() {
 		r.View3D[SHADOW_STAGE] = y3d.Identity
 		return
 	}
-	l := r.Lights[0] //for now just the 0 index
-	r.View3D[SHADOW_STAGE] = y3d.LookAt(y3d.Vec3{}, y3d.Vec3{
-		X: l.Pos.X,
-		Y: l.Pos.Y,
-		Z: l.Pos.Z}, y3d.UNIT_Y)
+	l := r.Lights[0]            //for now just the 0 index
+	const shadowDistance = 60.0 //distance relative to the near
+
+	conners := r.GetConnersOfView()
+	near, far := r.Near[DEFAULT_STAGE], r.Far[DEFAULT_STAGE]
+	t := float32((shadowDistance - near) / (far - near))
+	for i := range 4 {
+		n, f := conners[i], conners[i+4]
+		conners[i+4] = n.AddScale(y3d.Sub(f, n), t)
+	}
+	for i, c := range conners {
+		conners[i] = r.InverseView3D[DEFAULT_STAGE].MulVec3W(c)
+	}
+	worldConners := [8]y3d.Vec3{}
+	copy(worldConners[:], conners)
+	dir := y3d.Vec3{X: l.Pos.X, Y: l.Pos.Y, Z: l.Pos.Z}
+	view := r.CreateCameraPosDir(y3d.Vec3{}, dir)
+	for i, c := range conners {
+		conners[i] = view.MulVec3W(c)
+	}
+	aabb := y3d.AABBFromPoints(conners)
+	bottomLeft := y3d.Vec3{X: aabb.Min.X, Y: aabb.Min.Y, Z: aabb.Min.Z}
+	topRight := y3d.Vec3{X: aabb.Max.X, Y: aabb.Max.Y, Z: aabb.Min.Z}
+	lightPos := y3d.Smul(y3d.Add(bottomLeft, topRight), 0.5)
+
+	view.Invert()
+	lightPosWorld := view.MulVec3W(lightPos)
+	view = r.CreateCameraPosDir(lightPosWorld, dir)
+	for i, c := range worldConners {
+		worldConners[i] = view.MulVec3W(c)
+	}
+	finalAabb := y3d.AABBFromPoints(worldConners[:])
+	r.ProjO[SHADOW_STAGE] = y3d.Ortho(finalAabb.Min.X, finalAabb.Max.X,
+		finalAabb.Min.Y, finalAabb.Max.Y, finalAabb.Min.Z, finalAabb.Max.Z)
+	r.View3D[SHADOW_STAGE] = view
+}
+
+func (r *RenderManager) CreateCameraPosDir(pos, dir y3d.Vec3) y3d.Mat4 {
+	dir = y3d.Normalize(y3d.Sub(y3d.Vec3{}, dir))
+	vRight := y3d.Normalize(y3d.Cross(y3d.UNIT_Y, dir))
+	vUp := y3d.Cross(dir, vRight)
+	eye := pos
+	return y3d.Mat4{
+		vRight.X, vUp.X, dir.X, 0,
+		vRight.Y, vUp.Y, dir.Y, 0,
+		vRight.Z, vUp.Z, dir.Z, 0,
+		-y3d.Dot(vRight, eye), -y3d.Dot(vUp, eye), -y3d.Dot(dir, eye), 1,
+	}
+
 }
 
 func (r *RenderManager) GetLightsFromWorld() {
@@ -1140,6 +1184,7 @@ func (r *RenderManager) GetLightsFromWorld() {
 		light := r.World.GetComponent(e, ywd.LightComponent).(y3d.Light)
 		r.AddLight(light)
 	}
+	r.CreateLightViewForShadow() //based on the new light positions
 }
 
 func (r *RenderManager) RenderEntities(cull bool, entities []ywd.EntityId) {
@@ -1218,7 +1263,6 @@ func (r *RenderManager) RenderEntities(cull bool, entities []ywd.EntityId) {
 			rs = rs[:0]
 			mats = mats[:0]
 			tags = tags[:0]
-			r.World.SetComponent(e, ywd.InstanceComponent, instances)
 		} else {
 			box := r.World.GetComponent(e, ywd.BoundingBoxComponent).(yphy.Box)
 			if cull && !box.IsVisiable(planes) {

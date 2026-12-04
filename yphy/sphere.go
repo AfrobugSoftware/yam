@@ -2,6 +2,7 @@ package yphy
 
 import (
 	"bytes"
+	"math"
 	"unsafe"
 	"yam/y3d"
 )
@@ -42,8 +43,25 @@ func (s Sphere) Intersects(c Collider) bool {
 	}
 	return false
 }
+func (s Sphere) Growth(a Collider) float32 {
+	as := a.(Sphere)
+	return s.World.Growth(as.World)
+}
 
 func (s Sphere) GenerateContact(c Collider, cq *ContactQueue) {
+}
+
+func (b Sphere) GetSize() float32 {
+	return 4 / 3 * (math.Pi * b.World.R * b.World.R * b.World.R)
+}
+func (bb Sphere) Grow(a, b Collider) Collider {
+	as := a.(Sphere)
+	bs := b.(Sphere)
+	bb.World.Grow(as.World, bs.World)
+	nb := Sphere{
+		World: bb.World,
+	}
+	return nb
 }
 
 func BoundSphere(stride, relativeOffset int, dataV, dataI *bytes.Buffer) Sphere {

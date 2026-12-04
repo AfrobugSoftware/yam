@@ -24,12 +24,23 @@ func (b OrientedBox) Transform(m y3d.Mat4) Collider {
 	return b
 }
 
+func (b OrientedBox) Growth(a Collider) float32 {
+	return 0
+}
+
 func (b OrientedBox) GenerateContact(c Collider, cq *ContactQueue) {
 	switch t := c.(type) {
 	case Box:
 		fmt.Println(t.World)
 	}
 
+}
+
+func (b OrientedBox) GetSize() float32 {
+	return 0
+}
+func (bb OrientedBox) Grow(a, b Collider) Collider {
+	return bb
 }
 
 func (b OrientedBox) Pick(ray y3d.Ray) (bool, y3d.Vec3) {

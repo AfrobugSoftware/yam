@@ -21,4 +21,7 @@ type Collider interface {
 	Transform(w y3d.Mat4) Collider
 	GetColliderType() ColliderType
 	GenerateContact(c Collider, cq *ContactQueue)
+	GetSize() float32
+	Grow(a, b Collider) Collider
+	Growth(a Collider) float32
 }

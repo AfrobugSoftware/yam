@@ -159,7 +159,6 @@ func (obb OBB) Transform(m Mat4) OBB {
 		Y: m[13],
 		Z: m[14],
 	}
-	m[12], m[13], m[14] = 0.0, 0.0, 0.0
 	obb.Center = m.MulVec3(obb.Center)
 	obb.Axes[0] = m.MulVec3(obb.Axes[0])
 	obb.Axes[1] = m.MulVec3(obb.Axes[1])

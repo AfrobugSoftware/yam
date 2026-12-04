@@ -20,10 +20,20 @@ func (c Capsule) Transform(m y3d.Mat4) Collider {
 	return c
 }
 
+func (b Capsule) GetSize() float32 {
+	return 0
+}
+func (bb Capsule) Grow(a, b Collider) Collider {
+	return bb
+}
+
 func (cp Capsule) Intersects(c Collider) bool {
 	return false
 }
 
+func (cp Capsule) Growth(a Collider) float32 {
+	return 0
+}
 func (cp Capsule) GenerateContact(c Collider, cq *ContactQueue) {
 	switch t := c.(type) {
 	case Box:
