@@ -16,11 +16,6 @@ func UpdateGS(w *ywd.World) {
 	for _, e := range entities {
 		wg.Go(func() {
 			UpdateHierarchyTransform(w, e)
-		})
-	}
-	wg.Wait()
-	for _, e := range entities {
-		wg.Go(func() {
 			UpdateHierarchyBoundingVolume(w, e)
 		})
 	}
@@ -107,7 +102,8 @@ func UpdateTranform(w *ywd.World) {
 			transform.World = y3d.TRS(position,
 				orientation,
 				scale)
-			box = box.TransformScale(position, scale)
+			//box = box.TransformScale(position, scale)
+			box = box.Transform(transform.World).(yphy.Box)
 			w.SetComponent(e, ywd.BoundingBoxComponent, box)
 			w.SetComponent(e, ywd.TransformComponent, transform)
 		})

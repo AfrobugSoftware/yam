@@ -5,11 +5,14 @@ import (
 	"math"
 	"unsafe"
 	"yam/y3d"
+	"yam/ywd"
 )
 
 type Sphere struct {
-	Local y3d.Sphere
-	World y3d.Sphere
+	Local  y3d.Sphere
+	World  y3d.Sphere
+	Offset y3d.Mat4
+	Body   ywd.EntityId
 }
 
 func NewSpere() Sphere {
@@ -49,6 +52,17 @@ func (s Sphere) Growth(a Collider) float32 {
 }
 
 func (s Sphere) GenerateContact(c Collider, cq *ContactQueue) {
+	switch t := c.(type) {
+	case Box:
+		GenerateContactBoxSphere(cq, t, s)
+	case OrientedBox:
+		GenerateContactOrientedBoxSphere(cq, t, s)
+	case Plane:
+		GenerateContactPlaneSphere(cq, t, s)
+	case Sphere:
+		GenerateContactSphereSphere(cq, t, s)
+	}
+
 }
 
 func (b Sphere) GetSize() float32 {
@@ -126,6 +140,7 @@ func BoundSphere(stride, relativeOffset int, dataV, dataI *bytes.Buffer) Sphere 
 			C: center,
 			R: radius,
 		},
+		Offset: y3d.Identity,
 	}
 }
 
@@ -141,13 +156,10 @@ func (s Sphere) RenderSphereMatrix() y3d.Mat4 {
 }
 
 func (s Sphere) Transform(m y3d.Mat4) Collider {
-	translate := y3d.Vec3{
-		X: m[12],
-		Y: m[13],
-		Z: m[14],
-	}
-	c := y3d.Add(s.Local.C, translate)
-	s.World.C = c
-	s.World.R = s.Local.R
+	//problem is the scale
+	ms := m.Mul(s.Offset)
+	s.World.C = ms.MulVec3W(s.Local.C)
+	scale := ms.GetMaxScale()
+	s.World.R = s.Local.R * scale
 	return s
 }

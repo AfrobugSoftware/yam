@@ -37,6 +37,6 @@ func (c *Cable) GenerateContact(cq *ContactQueue) {
 		Penetration:             length - c.MaxLength,
 	}
 	normal := y3d.Normalize(y3d.Sub(posB, posA)) //pulling inwords not out
-	contact.ContactNormal = normal
+	contact.Normal = normal
 	cq.PushBack(contact)
 }

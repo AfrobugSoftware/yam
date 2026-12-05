@@ -1,10 +1,15 @@
 package yphy
 
-import "yam/y3d"
+import (
+	"yam/y3d"
+	"yam/ywd"
+)
 
 type Plane struct {
-	Local y3d.Plane
-	World y3d.Plane
+	Local  y3d.Plane
+	World  y3d.Plane
+	Offset y3d.Mat4
+	Body   ywd.EntityId
 }
 
 func (p Plane) Pick(r y3d.Ray) (bool, y3d.Vec3) {

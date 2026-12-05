@@ -47,7 +47,7 @@ func AABBFromPoints(verts []Vec3) AABB {
 	return box
 }
 
-func FromOBB(obb OBB) AABB {
+func AABBFromOBB(obb OBB) AABB {
 	var a [3]Vec3
 	ex := obb.Extents
 	a[0] = Smul(obb.Axes[0], ex.X)
@@ -195,4 +195,27 @@ func (b AABB) MinDistSq(point Vec3) float32 {
 func (b AABB) IntersectsSphere(sphere Sphere) bool {
 	distSq := b.MinDistSq(sphere.C)
 	return distSq <= (sphere.R * sphere.R)
+}
+
+func (b AABB) GetVertices() [8]Vec3 {
+	min := b.Min
+	max := b.Max
+	return [8]Vec3{
+		b.Min,
+		{X: max.X, Y: min.Y, Z: min.Z},
+		{X: min.X, Y: max.Y, Z: min.Z},
+		{X: max.X, Y: max.Y, Z: min.Z},
+		{X: min.X, Y: min.Y, Z: max.Z},
+		{X: max.X, Y: min.Y, Z: max.Z},
+		{X: min.X, Y: max.Y, Z: max.Z},
+		b.Max,
+	}
+}
+
+func (b AABB) ClosestPoint(point Vec3) Vec3 {
+	return Vec3{
+		X: Clamp(point.X, b.Min.X, b.Max.X),
+		Y: Clamp(point.Y, b.Min.Y, b.Max.Y),
+		Z: Clamp(point.Z, b.Min.Z, b.Max.Z),
+	}
 }

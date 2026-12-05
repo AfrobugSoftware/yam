@@ -482,7 +482,7 @@ func loadAnimations(doc *gltf.Document, data map[int][]byte) ([]*Animation, erro
 				s.scale, err = readTrack[y3d.Vec3](doc, gs, data, gltf.AccessorVec3)
 				s.Flag |= SAMPLER_SCALE
 			default:
-				continue // morph target weights not supported
+				continue
 			}
 			if err != nil {
 				return nil, fmt.Errorf("animation %d (%q) channel %d: %w", ai, a.Name, ci, err)

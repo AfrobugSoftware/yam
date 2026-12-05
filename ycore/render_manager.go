@@ -1,6 +1,7 @@
 package ycore
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"log"
@@ -84,6 +85,7 @@ type Renderable struct {
 	RenderParams  PerObjectRenderState
 	VertexCacheId int
 	VertexType    string
+	I, V, P       *bytes.Buffer //hold the data in mem??
 }
 
 type RenderManager struct {
@@ -1048,13 +1050,12 @@ func (r *RenderManager) RenderBoundingTree() {
 	if r.World == nil {
 		return
 	}
-	matrix := make([]y3d.Mat4, 0, 1000)
-	r.BoundingTree.Traverse(&matrix)
-	if len(matrix) == 0 {
+	r.BoundingTree.Traverse(&boundingMatrix)
+	if len(boundingMatrix) == 0 {
 		return //no bounds to draw
 	}
-	matrixBytes := unsafe.Slice((*byte)(unsafe.Pointer(reflect.ValueOf(matrix).Index(0).UnsafeAddr())),
-		int(unsafe.Sizeof(y3d.Mat4{}))*len(matrix))
+	matrixBytes := unsafe.Slice((*byte)(unsafe.Pointer(reflect.ValueOf(boundingMatrix).Index(0).UnsafeAddr())),
+		int(unsafe.Sizeof(y3d.Mat4{}))*len(boundingMatrix))
 	if len(matrixBytes) >= r.boundingboxssbocap {
 		blockSize := r.boundingboxssbocap * 2
 		var s uint32
@@ -1078,8 +1079,9 @@ func (r *RenderManager) RenderBoundingTree() {
 	gl.PolygonMode(gl.FRONT_AND_BACK, gl.LINE)
 	gl.UseProgram(r.boundingboxprogram)
 	gl.Uniform4fv(0, 1, &c[0])
-	gl.DrawArraysInstanced(gl.TRIANGLES, 0, 36, int32(len(matrix)))
+	gl.DrawArraysInstanced(gl.TRIANGLES, 0, 36, int32(len(boundingMatrix)))
 	gl.PolygonMode(gl.FRONT_AND_BACK, gl.FILL)
+	boundingMatrix = boundingMatrix[:0]
 }
 
 func (r *RenderManager) SortIntoPipelines(entites []ywd.EntityId) {
@@ -1106,11 +1108,11 @@ func (r *RenderManager) DrawPipelines() {
 	}
 }
 
-func (r *RenderManager) GetFrustumPlanes() []y3d.Vec4 {
+func (r *RenderManager) GetFrustumPlanes() [6]y3d.Vec4 {
 	vpt := r.ViewProj
 	vpt.Transpose()
 	vs := unsafe.Slice((*y3d.Vec4)(unsafe.Pointer(&vpt[0])), 4)
-	ret := make([]y3d.Vec4, 6)
+	ret := [6]y3d.Vec4{}
 	ret[0] = y3d.AddV4(vs[3], vs[0]) //left
 	ret[1] = y3d.SubV4(vs[3], vs[0]) //right
 	ret[2] = y3d.AddV4(vs[3], vs[1]) //bottom
@@ -1193,9 +1195,9 @@ func (r *RenderManager) RenderEntities(cull bool, entities []ywd.EntityId) {
 	}
 	vm := r.VertextManager
 	planes := r.GetFrustumPlanes()
-	mats := make([]y3d.Mat4, 0, 1000)
-	rs := make([]PerObjectRenderState, 0, 1000)
-	tags := make([]uint32, 0, 1000)
+	mats = mats[:0]
+	rs = rs[:0]
+	tags = tags[:0]
 	for _, e := range entities {
 		renderable := r.World.GetComponent(e, ywd.RenderableComponent).(Renderable)
 		v, err := vm.GetCache(renderable.VertexType, renderable.VertexCacheId)
@@ -1213,7 +1215,7 @@ func (r *RenderManager) RenderEntities(cull bool, entities []ywd.EntityId) {
 					continue
 				}
 				box := r.World.GetComponent(ie, ywd.BoundingBoxComponent).(yphy.Box)
-				if cull && !box.IsVisiable(planes) {
+				if cull && !box.IsVisiable(planes[:]) {
 					continue
 				}
 				if r.World.HasComponent(ie, ywd.SkeletonComponent) {
@@ -1265,7 +1267,7 @@ func (r *RenderManager) RenderEntities(cull bool, entities []ywd.EntityId) {
 			tags = tags[:0]
 		} else {
 			box := r.World.GetComponent(e, ywd.BoundingBoxComponent).(yphy.Box)
-			if cull && !box.IsVisiable(planes) {
+			if cull && !box.IsVisiable(planes[:]) {
 				continue
 			}
 			transform := r.World.GetComponent(e, ywd.TransformComponent).(y3d.Transform)

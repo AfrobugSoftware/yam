@@ -25,7 +25,11 @@ var (
 	ErrorNoComponentInArchType = errors.New("no component in archtype")
 )
 
-type RootTag uint8
+type RootTag byte
+
+var (
+	RootValue RootTag = 0x44
+)
 
 const (
 	TransformComponent ComponentId = iota

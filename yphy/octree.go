@@ -26,7 +26,7 @@ const (
 type Octree struct {
 	Root        *Octree
 	World       *ywd.World
-	Children    [8]*Octree
+	Children    [8]*Octree //consider making this an object not a pointer
 	Entites     []ywd.EntityId
 	BVH         *BVHNode
 	Ground      ywd.EntityId //used for the ground plan for testing
@@ -128,7 +128,6 @@ func (o *Octree) InitChild(pos int) {
 	}
 	o.Children[pos] = &Octree{
 		World:       o.World,
-		Entites:     make([]ywd.EntityId, 0), //allocate every frame
 		BoundingBox: aabb,
 		Parent:      o,
 		Index:       pos,
@@ -139,16 +138,19 @@ func (o *Octree) InitChild(pos int) {
 
 }
 
-func (o *Octree) ChopListToMe(entites []ywd.EntityId) {
-	if len(entites) == 0 {
+func (o *Octree) ChopListToMe(entites *[]ywd.EntityId) {
+	if len(*entites) == 0 {
 		return
 	}
-	entites = slices.DeleteFunc(entites, func(p ywd.EntityId) bool {
+	*entites = slices.DeleteFunc(*entites, func(p ywd.EntityId) bool {
 		if p == ywd.NullEntity {
 			return false
 		}
 		pbox := o.World.GetComponent(p, ywd.BoundingBoxComponent).(Box).World
 		if o.BoundingBox.Overlaps(pbox) {
+			if o.Entites == nil {
+				o.Entites = make([]ywd.EntityId, 0)
+			}
 			o.Entites = append(o.Entites, p)
 			return true
 		}
@@ -163,7 +165,7 @@ func (o *Octree) CreateChild() {
 	var wg sync.WaitGroup
 	for i := range 8 {
 		o.InitChild(i)
-		o.Children[i].ChopListToMe(o.Entites)
+		o.Children[i].ChopListToMe(&o.Entites)
 		wg.Go(o.Children[i].CreateChild)
 	}
 	wg.Wait()

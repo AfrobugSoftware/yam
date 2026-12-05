@@ -25,10 +25,10 @@ func (r *Rod) GenerateContact(cq *ContactQueue) {
 		B: r.B,
 	}
 	if length > r.Length {
-		contact.ContactNormal = normal
+		contact.Normal = normal
 		contact.Penetration = length - r.Length
 	} else {
-		contact.ContactNormal = y3d.Smul(contact.ContactNormal, -1)
+		contact.Normal = y3d.Smul(contact.Normal, -1)
 		contact.Penetration = r.Length - length
 	}
 	cq.PushBack(contact)

@@ -9,9 +9,10 @@ import (
 
 type Contact struct {
 	World                   *ywd.World
-	ContactNormal           y3d.Vec3 // A <- B
-	ContactPosition         y3d.Vec3
+	Normal                  y3d.Vec3 // A <- B
+	Position                y3d.Vec3
 	CoefficentOfRestitution float32
+	Friction                float32
 	Penetration             float32
 	A, B                    ywd.EntityId
 }
@@ -19,7 +20,7 @@ type Contact struct {
 func (p *Contact) SetContactNormal(a, b ywd.EntityId) {
 	posA := p.World.GetComponent(a, ywd.PositionComponent).(y3d.Vec3)
 	posb := p.World.GetComponent(b, ywd.PositionComponent).(y3d.Vec3)
-	p.ContactNormal = y3d.Normalize(y3d.Sub(posA, posb))
+	p.Normal = y3d.Normalize(y3d.Sub(posA, posb))
 }
 
 func (p *Contact) resolve(dt float32) {
@@ -34,7 +35,7 @@ func (p *Contact) calculateSeperatingVelocity() float32 {
 			ywd.VelocityComponent).(y3d.Vec3)
 		avel = y3d.Sub(avel, bvel)
 	}
-	return y3d.Dot(avel, p.ContactNormal)
+	return y3d.Dot(avel, p.Normal)
 }
 
 func (p *Contact) resolveVelocity(dt float32) {
@@ -49,7 +50,7 @@ func (p *Contact) resolveVelocity(dt float32) {
 		accCausedVelocity = y3d.Sub(accCausedVelocity,
 			p.World.GetComponent(p.B, ywd.AccelerationComponent).(y3d.Vec3))
 	}
-	accCausedSepVelocity := y3d.Dot(accCausedVelocity, p.ContactNormal) * dt
+	accCausedSepVelocity := y3d.Dot(accCausedVelocity, p.Normal) * dt
 	if accCausedSepVelocity < 0 {
 		//we have closing velocity due to acceleration build up
 		nsv += p.CoefficentOfRestitution * accCausedSepVelocity
@@ -66,7 +67,7 @@ func (p *Contact) resolveVelocity(dt float32) {
 		return
 	}
 	impluse := dv / totalInverseMass
-	implusePerInverseMass := y3d.Smul(p.ContactNormal, impluse)
+	implusePerInverseMass := y3d.Smul(p.Normal, impluse)
 	velocityA := p.World.GetComponent(p.A, ywd.VelocityComponent).(y3d.Vec3)
 	inverseMassA := p.World.GetComponent(p.A, ywd.InverseMassComponent).(float32)
 
@@ -91,7 +92,7 @@ func (p *Contact) resolveInterpenetration() {
 	if totalInverseMass <= 0 {
 		return //both particles have infinate mass
 	}
-	movePerIMass := y3d.Smul(p.ContactNormal, (p.Penetration / totalInverseMass))
+	movePerIMass := y3d.Smul(p.Normal, (p.Penetration / totalInverseMass))
 	movement := y3d.Smul(movePerIMass, p.World.GetComponent(p.A, ywd.InverseMassComponent).(float32))
 	posA := y3d.Add(p.World.GetComponent(p.A, ywd.PositionComponent).(y3d.Vec3), movement)
 	p.World.SetComponent(p.A, ywd.PositionComponent, posA)
@@ -103,10 +104,10 @@ func (p *Contact) resolveInterpenetration() {
 }
 
 type ContactQueue struct {
-	Friction   float32
-	Resitution float32
-	contacts   []Contact
-	mu         sync.Mutex
+	Friction    float32
+	Restitution float32
+	contacts    []Contact
+	mu          sync.Mutex
 }
 
 func NewContactQueue() *ContactQueue {

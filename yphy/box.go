@@ -2,20 +2,23 @@ package yphy
 
 import (
 	"bytes"
-	"fmt"
 	"unsafe"
 	"yam/y3d"
+	"yam/ywd"
 )
 
 type Box struct {
-	Local y3d.AABB
-	World y3d.AABB
+	Local  y3d.AABB
+	World  y3d.AABB
+	Offset y3d.Mat4
+	Body   ywd.EntityId
 }
 
 func NewBox() Box {
 	return Box{
-		Local: y3d.UnitAABB,
-		World: y3d.UnitAABB,
+		Local:  y3d.UnitAABB,
+		World:  y3d.UnitAABB,
+		Offset: y3d.Identity,
 	}
 }
 func (b Box) Pick(ray y3d.Ray) (bool, y3d.Vec3) {
@@ -23,8 +26,16 @@ func (b Box) Pick(ray y3d.Ray) (bool, y3d.Vec3) {
 }
 
 func (b Box) Transform(m y3d.Mat4) Collider {
-	max := m.MulVec3W(b.Local.Max)
-	min := m.MulVec3W(b.Local.Min)
+	translate := y3d.Vec3{
+		X: m[12],
+		Y: m[13],
+		Z: m[14],
+	}
+	scale := m.GetMaxScale() // this is wrong, need to find a fix
+	max := y3d.Smul(b.Local.Max, scale)
+	min := y3d.Smul(b.Local.Min, scale)
+	max = y3d.Add(b.Local.Max, translate)
+	min = y3d.Add(b.Local.Min, translate)
 	b.World = y3d.AABB{
 		Min: min,
 		Max: max,
@@ -78,7 +89,13 @@ func (b Box) Growth(a Collider) float32 {
 func (b Box) GenerateContact(c Collider, cq *ContactQueue) {
 	switch t := c.(type) {
 	case Box:
-		fmt.Println(t.World)
+		GenerateContactBoxBox(cq, b, t)
+	case OrientedBox:
+		GenerateContactBoxOrientedBox(cq, b, t)
+	case Plane:
+		GenerateContactBoxPlane(cq, b, t)
+	case Sphere:
+		GenerateContactBoxSphere(cq, b, t)
 	}
 
 }
@@ -122,7 +139,8 @@ func BoundBox(stride, relativeOffset int, dataV, dataI *bytes.Buffer) Box {
 		box.Min.Z = min(vertex.Z, box.Min.Z)
 	}
 	return Box{
-		Local: box,
+		Local:  box,
+		Offset: y3d.Identity,
 	}
 }
 

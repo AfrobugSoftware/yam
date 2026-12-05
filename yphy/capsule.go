@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"fmt"
 	"yam/y3d"
+	"yam/ywd"
 )
 
 type Capsule struct {
-	Local y3d.Capsule
-	World y3d.Capsule
+	Local  y3d.Capsule
+	World  y3d.Capsule
+	Offset y3d.Mat4
+	Body   ywd.EntityId
 }
 
 func BoundCapsule(stride, relativeOffset int, dataV, dataI *bytes.Buffer) Capsule {

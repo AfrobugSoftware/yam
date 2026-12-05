@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"fmt"
 	"yam/y3d"
+	"yam/ywd"
 )
 
 type OrientedBox struct {
-	Local y3d.OBB
-	World y3d.OBB
+	Local  y3d.OBB
+	World  y3d.OBB
+	Offset y3d.Mat4
+	Body   ywd.EntityId
 }
 
 func BoundOrientedBox(stride, relativeOffset int, dataV, dataI *bytes.Buffer) OrientedBox {

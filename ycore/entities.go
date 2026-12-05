@@ -26,6 +26,9 @@ func AddEntityRenderableData(
 		RenderParams: PerObjectRenderState{
 			Alpha: 1.0,
 		},
+		//	I: i,
+		//		V: v,
+		//		P: p,
 	}
 	format := vm.Formats[vertexType]
 	stride := vm.Strides[vertexType]

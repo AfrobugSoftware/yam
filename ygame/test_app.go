@@ -3,6 +3,7 @@ package ygame
 import (
 	"fmt"
 	"math"
+	"strings"
 	"yam/y3d"
 	"yam/ycore"
 	"yam/ygl"
@@ -230,7 +231,8 @@ func (t *TestApplication) LevelTest() {
 }
 
 func (t *TestApplication) Update(deltaTime float64) {
-	if gEngine.InputManager.GetKeyState(sdl.SCANCODE_P) == ycore.BUTTON_PRESSED {
+	if gEngine.InputManager.GetKeyState(sdl.SCANCODE_P) ==
+		ycore.BUTTON_PRESSED || gEngine.InputManager.GetKeyState(sdl.SCANCODE_P) == ycore.BUTTON_HELD {
 		ycore.PrintMemoryUsage()
 	}
 	t.ProcessInput(float32(deltaTime))
@@ -565,13 +567,25 @@ func (t *TestApplication) UpdateCamera() {
 	//fmt.Printf("dir: %v\n", dir)
 }
 
+// editor variables
+var (
+	directionalLight bool
+)
+
 func (t *TestApplication) EditorFrame() {
+
 	t.engine.Editor.NewFrame()
 	imgui.NewFrame()
 
 	imgui.Begin("Debug")
+	s := &strings.Builder{}
+	ycore.GetMemoryUsage(s)
+	imgui.Text(s.String())
 	if imgui.Button("toggle shadow map") {
 		t.engine.RenderManager.ShowShadowMap = !t.engine.RenderManager.ShowShadowMap
+	}
+	if imgui.Button("Diretional light") {
+		directionalLight = !directionalLight
 	}
 	imgui.End()
 
@@ -580,7 +594,7 @@ func (t *TestApplication) EditorFrame() {
 		imgui.Text(fmt.Sprintf("entity - %d", t.pickedEntity))
 		imgui.End()
 	}
-	if t.light != ywd.NullEntity {
+	if directionalLight && t.light != ywd.NullEntity {
 		imgui.Begin("Directional light")
 		imgui.End()
 	}

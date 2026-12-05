@@ -22,15 +22,6 @@ func ToRadians(deg float64) float64 {
 	return deg * RADTODEG
 }
 
-func Clamp(a, max, min float32) float32 {
-	if a > max {
-		a = max
-	} else if a < min {
-		a = min
-	}
-	return a
-}
-
 func FastInvSqrt(value float32) float32 {
 	half := 0.5 * value
 	i := *(*int)(unsafe.Pointer(&value))
@@ -38,4 +29,14 @@ func FastInvSqrt(value float32) float32 {
 	value = *(*float32)(unsafe.Pointer(&i))
 	value = value * (1.5 - half*value*value)
 	return value
+}
+
+func Clamp(a, min, max float32) float32 {
+	if a < min {
+		return min
+	}
+	if a > max {
+		return max
+	}
+	return a
 }

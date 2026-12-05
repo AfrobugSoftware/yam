@@ -141,8 +141,15 @@ func (v Vec3) Length() float32 {
 	return float32(math.Sqrt(float64(v.X*v.X + v.Y*v.Y + v.Z*v.Z)))
 }
 
+func (v Vec4) Length() float32 {
+	return float32(math.Sqrt(float64(v.X*v.X + v.Y*v.Y + v.Z*v.Z + v.W*v.W)))
+}
+
 func (v Vec3) LengthSq() float32 {
 	return v.X*v.X + v.Y*v.Y + v.Z*v.Z
+}
+func (v Vec4) LengthSq() float32 {
+	return v.X*v.X + v.Y*v.Y + v.Z*v.Z + v.W*v.W
 }
 
 func Normalize(v Vec3) Vec3 {

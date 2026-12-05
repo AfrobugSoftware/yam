@@ -181,3 +181,37 @@ func (obb OBB) Cull(planes []Plane) int {
 	}
 	return VISIBLE
 }
+
+func (obb OBB) GetVertices() [8]Vec3 {
+	max := Add(obb.Center, Smul(obb.Axes[0], obb.Extents.X), Smul(obb.Axes[1], obb.Extents.Y), Smul(obb.Axes[2], -obb.Extents.Z))
+	min := Add(obb.Center, Smul(obb.Axes[0], -obb.Extents.X), Smul(obb.Axes[1], -obb.Extents.Y), Smul(obb.Axes[2], obb.Extents.Z))
+	return [8]Vec3{
+		min,
+		{X: max.X, Y: min.Y, Z: min.Z},
+		{X: min.X, Y: max.Y, Z: min.Z},
+		{X: max.X, Y: max.Y, Z: min.Z},
+		{X: min.X, Y: min.Y, Z: max.Z},
+		{X: max.X, Y: min.Y, Z: max.Z},
+		{X: min.X, Y: max.Y, Z: max.Z},
+		max,
+	}
+}
+
+func (obb OBB) GetTransform() Mat4 {
+	return Mat4{
+		obb.Axes[0].X, obb.Axes[1].X, obb.Axes[2].X, 0,
+		obb.Axes[0].Y, obb.Axes[1].Y, obb.Axes[2].Y, 0,
+		obb.Axes[0].Z, obb.Axes[1].Z, obb.Axes[2].Z, 0,
+		0, 0, 0, 1,
+	}
+}
+
+func (obb OBB) ClosestPoint(point Vec3) Vec3 {
+	d := Sub(point, obb.Center)
+	result := obb.Center
+	t1 := Clamp(Dot(d, obb.Axes[0]), -obb.Extents.X, obb.Extents.X)
+	t2 := Clamp(Dot(d, obb.Axes[1]), -obb.Extents.Y, obb.Extents.Y)
+	t3 := Clamp(Dot(d, obb.Axes[2]), -obb.Extents.Z, obb.Extents.Z)
+	result = Add(result, Smul(obb.Axes[0], t1), Smul(obb.Axes[1], t2), Smul(obb.Axes[2], t3))
+	return result
+}

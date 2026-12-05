@@ -6,43 +6,54 @@ import (
 	"yam/ywd"
 )
 
+// reused data
+// per frame allocations
+var (
+	q              = make([]ywd.EntityId, 0, 1000)
+	mats           = make([]y3d.Mat4, 0, 1000)
+	rs             = make([]PerObjectRenderState, 0, 1000)
+	tags           = make([]uint32, 0, 1000)
+	boundingMatrix = make([]y3d.Mat4, 0, 1000)
+)
+
 func RenderSceneGraph(r *RenderManager) {
 	w := r.World
 	vm := r.VertextManager
-	q := make([]ywd.EntityId, 0, 1000)
+	q = q[:0]
+	mats = mats[:0]
+	rs = rs[:0]
+	tags = tags[:0]
+
 	roots := w.Query(ywd.RootComponent)
 	q = append(q, roots...)
 	planes := r.GetFrustumPlanes()
-	mats := make([]y3d.Mat4, 0, 1000)
-	rs := make([]PerObjectRenderState, 0, 1000)
-	tags := make([]uint32, 0, 1000)
 	for len(q) > 0 {
 		e := q[0]
 		q = q[1:]
-		box := w.GetComponent(e, ywd.BoundingBoxComponent).(yphy.Box)
-		if !box.IsVisiable(planes) {
-			continue
-		}
 		if w.HasComponent(e, ywd.HierarchyComponent) {
 			hierarchy := w.GetComponent(e, ywd.HierarchyComponent).(ywd.Hierarchy)
 			q = append(q, hierarchy.Children...)
 		}
-		if w.HasComponent(e, ywd.RenderableComponent, ywd.TransformComponent) {
+		if w.HasComponent(e, ywd.RenderableComponent) {
 			renderable := w.GetComponent(e, ywd.RenderableComponent).(Renderable)
 			v, err := vm.GetCache(renderable.VertexType, renderable.VertexCacheId)
 			if err != nil {
 				continue //no cache for this entity
 			}
 			v.ShadowMap = r.shadowMap //adds the shadow map to cache at binding point 15
+			//how to handle instances of a root entity, this here would not work
+			//or which is the way it works not, each entity of the graph would have its own instances
+			//so you create a graph instance at once
 			if w.HasComponent(e, ywd.InstanceComponent) {
 				instances := r.World.GetComponent(e, ywd.InstanceComponent).([]ywd.EntityId)
 				for _, ie := range instances {
-					if !w.IsEntity(ie) {
+					if !w.IsEntity(ie) || !w.HasComponent(ie, ywd.BoundingBoxComponent,
+						ywd.TransformComponent) {
 						//entity has been removed
 						continue
 					}
 					box := w.GetComponent(ie, ywd.BoundingBoxComponent).(yphy.Box)
-					if !box.IsVisiable(planes) {
+					if !box.IsVisiable(planes[:]) {
 						continue
 					}
 					if w.HasComponent(ie, ywd.SkeletonComponent) {
@@ -93,8 +104,13 @@ func RenderSceneGraph(r *RenderManager) {
 				mats = mats[:0]
 				tags = tags[:0]
 			} else {
+				if !w.HasComponent(e, ywd.BoundingBoxComponent,
+					ywd.TransformComponent) {
+					//entity cannot be rendered
+					continue
+				}
 				box := w.GetComponent(e, ywd.BoundingBoxComponent).(yphy.Box)
-				if !box.IsVisiable(planes) {
+				if !box.IsVisiable(planes[:]) {
 					continue
 				}
 				transform := w.GetComponent(e, ywd.TransformComponent).(y3d.Transform)
