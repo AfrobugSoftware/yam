@@ -125,6 +125,32 @@ func UpdateColliders(w *ywd.World) {
 	wg.Wait()
 }
 
+// no broad phase, need to find how to build the BVH for board phase
+func GetContacts(cq *yphy.ContactQueue, w *ywd.World) {
+	entites := w.Query(ywd.ColliderComponent)
+	es = append(es, entites...)
+start:
+	for _, e := range entites {
+		for _, f := range es {
+			if e == f {
+				continue
+			}
+			if w.HasComponent(e, ywd.ColliderComponent) &&
+				w.HasComponent(f, ywd.ColliderComponent) {
+				colliderE := w.GetComponent(e, ywd.ColliderComponent).(yphy.Collider)
+				if colliderE.GetColliderType() == yphy.COLLIDER_PLANE {
+					continue start
+				}
+				colliderF := w.GetComponent(f, ywd.ColliderComponent).(yphy.Collider)
+				if colliderE.Intersects(colliderF) {
+					colliderE.GenerateContact(colliderF, cq)
+				}
+			}
+		}
+		es = es[1:]
+	}
+}
+
 func UpdateMovement(w *ywd.World, deltaTime float32) {
 	entites := w.Query(ywd.MoveComponent,
 		ywd.PositionComponent,

@@ -14,6 +14,7 @@ var (
 	rs             = make([]PerObjectRenderState, 0, 1000)
 	tags           = make([]uint32, 0, 1000)
 	boundingMatrix = make([]y3d.Mat4, 0, 1000)
+	es             = make([]ywd.EntityId, 0)
 )
 
 func RenderSceneGraph(r *RenderManager) {

@@ -39,8 +39,8 @@ func GenerateContactOrientedBoxSphere(cq *ContactQueue, t OrientedBox, s Sphere)
 		Position:                closestPoint,
 		Normal:                  y3d.Normalize(y3d.Sub(closestPoint, scenter)),
 		Penetration:             s.World.R - y3d.Distance(closestPoint, scenter),
-		A:                       t.Body,
-		B:                       s.Body,
+		A:                       s.Body,
+		B:                       t.Body,
 		CoefficentOfRestitution: cq.Restitution,
 		Friction:                cq.Friction,
 	}
@@ -52,6 +52,7 @@ func GenerateContactPlaneSphere(cq *ContactQueue, t Plane, s Sphere) {
 	if dist > 0 {
 		return
 	}
+	fmt.Println(dist)
 	fmt.Println("contact")
 	contact := Contact{
 		World:                   cq.World,

@@ -94,8 +94,9 @@ func (g *Engine) Update(dt float64) {
 	ycore.UpdateAnimation(g.RenderManager.World, float32(dt))
 
 	//remove the bounding tree from renderer
-	g.RenderManager.BoundingTree.BuildTree()
-	g.RenderManager.BoundingTree.GenerateContacts(g.ContactQueue)
+	//g.RenderManager.BoundingTree.BuildTree()
+	//g.RenderManager.BoundingTree.GenerateContacts(g.ContactQueue)
+	ycore.GetContacts(g.ContactQueue, g.RenderManager.World)
 	g.ContactQueue.ResolveContacts(float32(dt))
 }
 

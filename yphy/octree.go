@@ -209,9 +209,7 @@ start:
 					continue start
 				}
 				colliderF := o.World.GetComponent(f, ywd.ColliderComponent).(Collider)
-				if colliderE.Intersects(colliderF) {
-					colliderE.GenerateContact(colliderF, cq)
-				}
+				colliderE.GenerateContact(colliderF, cq)
 			}
 		}
 		es = es[1:]
