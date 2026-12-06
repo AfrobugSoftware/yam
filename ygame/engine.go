@@ -59,7 +59,7 @@ func NewEngine(title string, width, height int32) (*Engine, error) {
 	gEngine.Level = NewLevel()
 	gEngine.RenderManager.World = gEngine.Level.World // this might be an issue
 	gEngine.RenderManager.BoundingTree = yphy.NewOctree(gEngine.Level.World)
-	gEngine.ContactQueue = yphy.NewContactQueue()
+	gEngine.ContactQueue = yphy.NewContactQueue(gEngine.RenderManager.World)
 	gEngine.ForceRegistry = yphy.NewForceRegistry()
 	gEngine.Editor = ycore.NewEditor(window)
 	gEngine.InputManager.Editor = gEngine.Editor

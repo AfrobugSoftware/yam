@@ -104,14 +104,16 @@ func (p *Contact) resolveInterpenetration() {
 }
 
 type ContactQueue struct {
+	World       *ywd.World
 	Friction    float32
 	Restitution float32
 	contacts    []Contact
 	mu          sync.Mutex
 }
 
-func NewContactQueue() *ContactQueue {
+func NewContactQueue(w *ywd.World) *ContactQueue {
 	return &ContactQueue{
+		World:    w,
 		contacts: make([]Contact, 0),
 	}
 }
@@ -142,8 +144,9 @@ func (cq *ContactQueue) ResolveContacts(dt float32) {
 		cq.sort()
 		contact := cq.contacts[0]
 		if contact.calculateSeperatingVelocity() > 0 {
-			return //if the first contact is seperating we are done
+			break //if the first contact is seperating we are done
 		}
 		contact.resolve(dt)
 	}
+	cq.contacts = cq.contacts[:0]
 }

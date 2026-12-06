@@ -219,3 +219,17 @@ func (b AABB) ClosestPoint(point Vec3) Vec3 {
 		Z: Clamp(point.Z, b.Min.Z, b.Max.Z),
 	}
 }
+
+func (b AABB) ToOBB() OBB {
+	center := b.GetCenter()
+	halfSize := b.GetHalfSize()
+	return OBB{
+		Center:  center,
+		Extents: halfSize,
+		Axes: [3]Vec3{
+			UNIT_X,
+			UNIT_Y,
+			UNIT_Z,
+		},
+	}
+}

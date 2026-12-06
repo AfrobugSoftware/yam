@@ -196,6 +196,7 @@ func (o *Octree) GenerateContacts(cq *ContactQueue) {
 	}
 	es := make([]ywd.EntityId, len(o.Entites))
 	copy(es, o.Entites)
+start:
 	for _, e := range o.Entites {
 		for _, f := range es {
 			if e == f {
@@ -204,6 +205,9 @@ func (o *Octree) GenerateContacts(cq *ContactQueue) {
 			if o.World.HasComponent(e, ywd.ColliderComponent) &&
 				o.World.HasComponent(f, ywd.ColliderComponent) {
 				colliderE := o.World.GetComponent(e, ywd.ColliderComponent).(Collider)
+				if colliderE.GetColliderType() == COLLIDER_PLANE {
+					continue start
+				}
 				colliderF := o.World.GetComponent(f, ywd.ColliderComponent).(Collider)
 				if colliderE.Intersects(colliderF) {
 					colliderE.GenerateContact(colliderF, cq)

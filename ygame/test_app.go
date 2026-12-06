@@ -188,6 +188,7 @@ func (t *TestApplication) LevelTest() {
 	format := vm.Formats[ycore.VPNTC]
 	stride := vm.Strides[ycore.VPNTC]
 	sphereColider := yphy.BoundSphere(int(stride), int(format[0].RelativeOffset), v, i)
+	sphereColider.Body = ent
 	err := ycore.AddEntityRenderableData(t.engine.Level.World, ent,
 		ycore.VPNTC, y3d.Vec3{X: 1.0, Y: 1.0, Z: 1.0}, v, i, nil, t.engine.RenderManager.VertextManager)
 	if err != nil {
@@ -401,6 +402,7 @@ func (t *TestApplication) CreateGroundPlane() {
 	w.AddComponent(ie1, ywd.InverseMassComponent, float32(0.0))
 	w.AddComponent(ie1, ywd.AccelerationComponent, y3d.Vec3{})
 	w.AddComponent(ie1, ywd.ColliderComponent, yphy.Plane{
+		Body:  ie1,
 		Local: y3d.PlaneFromPointNormal(y3d.ZEROV3, y3d.UNIT_Y),
 		World: y3d.PlaneFromPointNormal(y3d.ZEROV3, y3d.UNIT_Y),
 	})
@@ -439,7 +441,8 @@ func (t *TestApplication) AddSphere() {
 		ie1 := w.NewEntity()
 		w.AddComponent(ie1, ywd.TransformComponent, y3d.NewTransform())
 		ycore.AddEntityAsInstance(w, t.sphereEnt, ie1)
-		c := w.GetComponent(t.sphereEnt, ywd.ColliderComponent).(yphy.Collider)
+		c := w.GetComponent(t.sphereEnt, ywd.ColliderComponent).(yphy.Collider).(yphy.Sphere)
+		c.Body = ie1
 		w.AddComponent(ie1, ywd.PositionComponent, o.O)
 		w.AddComponent(ie1, ywd.ColliderComponent, c)
 		w.AddComponent(ie1, ywd.OrientationComponent, y3d.IdenQuat())

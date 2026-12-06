@@ -27,6 +27,10 @@ func (b OrientedBox) Transform(m y3d.Mat4) Collider {
 	return b
 }
 
+func (b OrientedBox) SetBody(e ywd.EntityId) {
+	b.Body = e
+}
+
 func (b OrientedBox) Growth(a Collider) float32 {
 	return 0
 }

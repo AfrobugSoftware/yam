@@ -23,6 +23,10 @@ func (c Capsule) Transform(m y3d.Mat4) Collider {
 	return c
 }
 
+func (b Capsule) SetBody(e ywd.EntityId) {
+	b.Body = e
+}
+
 func (b Capsule) GetSize() float32 {
 	return 0
 }

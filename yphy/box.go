@@ -89,9 +89,12 @@ func (b Box) Growth(a Collider) float32 {
 func (b Box) GenerateContact(c Collider, cq *ContactQueue) {
 	switch t := c.(type) {
 	case Box:
-		GenerateContactBoxBox(cq, b, t)
+		ab := OrientedBox{World: b.World.ToOBB()}
+		bb := OrientedBox{World: t.World.ToOBB()}
+		GenerateContactOrientedBoxOrientedBox(cq, ab, bb)
 	case OrientedBox:
-		GenerateContactBoxOrientedBox(cq, b, t)
+		ab := OrientedBox{World: b.World.ToOBB()}
+		GenerateContactOrientedBoxOrientedBox(cq, ab, t)
 	case Plane:
 		GenerateContactBoxPlane(cq, b, t)
 	case Sphere:

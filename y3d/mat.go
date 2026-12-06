@@ -446,7 +446,6 @@ func LerpMat4(a, b Mat4, t float32) Mat4 {
 
 func (m Mat4) GetMaxScale() float32 {
 	vs := unsafe.Slice((*Vec4)(unsafe.Pointer(&m[0])), 4)
-	fmt.Println(vs)
 	sx := vs[0].Length()
 	sy := vs[1].Length()
 	sz := vs[2].Length()

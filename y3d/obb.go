@@ -26,7 +26,7 @@ type OBB struct {
 	Axes    [3]Vec3
 }
 
-func (o OBB) project(axis Vec3) float32 {
+func (o OBB) Project(axis Vec3) float32 {
 	return float32(math.Abs(float64(Dot(o.Axes[0], axis))))*o.Extents.X +
 		float32(math.Abs(float64(Dot(o.Axes[1], axis))))*o.Extents.Y +
 		float32(math.Abs(float64(Dot(o.Axes[2], axis))))*o.Extents.Z
@@ -143,9 +143,9 @@ func OBBIntersects(a, b OBB) bool {
 		if axis.Length() < NearZero {
 			continue
 		}
-		projA := a.project(axis)
-		projB := b.project(axis)
-		projT := float32(math.Abs(float64(Dot(t, axis))))
+		projA := a.Project(axis)
+		projB := b.Project(axis)
+		projT := Abs(Dot(t, axis))
 		if projT > projA+projB {
 			return false
 		}
@@ -171,7 +171,7 @@ func (obb OBB) Transform(m Mat4) OBB {
 func (obb OBB) Cull(planes []Plane) int {
 	for _, p := range planes {
 		vN := Smul(p.N, 1.0)
-		radius := obb.project(vN)
+		radius := obb.Project(vN)
 		test := Dot(vN, obb.Center) - p.D
 		if test < -radius {
 			return CULLED
@@ -202,7 +202,16 @@ func (obb OBB) GetTransform() Mat4 {
 		obb.Axes[0].X, obb.Axes[1].X, obb.Axes[2].X, 0,
 		obb.Axes[0].Y, obb.Axes[1].Y, obb.Axes[2].Y, 0,
 		obb.Axes[0].Z, obb.Axes[1].Z, obb.Axes[2].Z, 0,
-		0, 0, 0, 1,
+		obb.Center.X, obb.Center.Y, obb.Center.Z, 1,
+	}
+}
+
+func (obb OBB) GetInverseTransform() Mat4 {
+	return Mat4{
+		obb.Axes[0].X, obb.Axes[0].Y, obb.Axes[0].Z, 0,
+		obb.Axes[1].X, obb.Axes[1].Y, obb.Axes[1].Z, 0,
+		obb.Axes[2].X, obb.Axes[2].Y, obb.Axes[2].Z, 0,
+		-obb.Center.X, -obb.Center.Y, -obb.Center.Z, 1,
 	}
 }
 
@@ -212,6 +221,9 @@ func (obb OBB) ClosestPoint(point Vec3) Vec3 {
 	t1 := Clamp(Dot(d, obb.Axes[0]), -obb.Extents.X, obb.Extents.X)
 	t2 := Clamp(Dot(d, obb.Axes[1]), -obb.Extents.Y, obb.Extents.Y)
 	t3 := Clamp(Dot(d, obb.Axes[2]), -obb.Extents.Z, obb.Extents.Z)
-	result = Add(result, Smul(obb.Axes[0], t1), Smul(obb.Axes[1], t2), Smul(obb.Axes[2], t3))
+	result = Add(result,
+		Smul(obb.Axes[0], t1),
+		Smul(obb.Axes[1], t2),
+		Smul(obb.Axes[2], t3))
 	return result
 }

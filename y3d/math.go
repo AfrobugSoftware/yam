@@ -31,12 +31,10 @@ func FastInvSqrt(value float32) float32 {
 	return value
 }
 
-func Clamp(a, min, max float32) float32 {
-	if a < min {
-		return min
-	}
-	if a > max {
-		return max
-	}
-	return a
+func Clamp(a, mn, mx float32) float32 {
+	return min(mx, max(mn, a))
+}
+
+func Abs(a float32) float32 {
+	return float32(math.Abs(float64(a)))
 }

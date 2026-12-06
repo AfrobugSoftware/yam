@@ -146,7 +146,7 @@ func (p Plane) IntersectsAABB(aabb AABB) bool {
 }
 
 func (p Plane) IntersectsOBB(obb OBB) bool {
-	radius := obb.project(p.N)
+	radius := obb.Project(p.N)
 	distance := math.Abs(float64(p.SignedDistance(obb.Center)))
 	return distance <= float64(radius)
 }
