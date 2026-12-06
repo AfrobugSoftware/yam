@@ -48,12 +48,12 @@ func RenderSceneGraph(r *RenderManager) {
 			if w.HasComponent(e, ywd.InstanceComponent) {
 				instances := r.World.GetComponent(e, ywd.InstanceComponent).([]ywd.EntityId)
 				for _, ie := range instances {
-					if !w.IsEntity(ie) || !w.HasComponent(ie, ywd.BoundingBoxComponent,
+					if !w.IsEntity(ie) || !w.HasComponent(ie, ywd.BoundingVolumeComponent,
 						ywd.TransformComponent) {
 						//entity has been removed
 						continue
 					}
-					box := w.GetComponent(ie, ywd.BoundingBoxComponent).(yphy.Box)
+					box := w.GetComponent(ie, ywd.BoundingVolumeComponent).(yphy.Box)
 					if !box.IsVisiable(planes[:]) {
 						continue
 					}
@@ -105,12 +105,12 @@ func RenderSceneGraph(r *RenderManager) {
 				mats = mats[:0]
 				tags = tags[:0]
 			} else {
-				if !w.HasComponent(e, ywd.BoundingBoxComponent,
+				if !w.HasComponent(e, ywd.BoundingVolumeComponent,
 					ywd.TransformComponent) {
 					//entity cannot be rendered
 					continue
 				}
-				box := w.GetComponent(e, ywd.BoundingBoxComponent).(yphy.Box)
+				box := w.GetComponent(e, ywd.BoundingVolumeComponent).(yphy.Box)
 				if !box.IsVisiable(planes[:]) {
 					continue
 				}

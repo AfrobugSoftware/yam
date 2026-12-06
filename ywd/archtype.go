@@ -33,7 +33,7 @@ var (
 
 const (
 	TransformComponent ComponentId = iota
-	BoundingBoxComponent
+	BoundingVolumeComponent
 	RenderableComponent
 	SkeletonComponent
 	HierarchyComponent

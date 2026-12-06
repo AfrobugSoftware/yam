@@ -59,8 +59,8 @@ func GenerateContactPlaneSphere(cq *ContactQueue, t Plane, s Sphere) {
 		Position:                y3d.Sub(s.World.C, y3d.Smul(t.World.N, s.World.R)),
 		Normal:                  t.World.N,
 		Penetration:             -dist,
-		A:                       t.Body,
-		B:                       s.Body,
+		A:                       s.Body,
+		B:                       t.Body,
 		CoefficentOfRestitution: cq.Restitution,
 		Friction:                cq.Friction,
 	}

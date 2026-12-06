@@ -28,7 +28,6 @@ type Octree struct {
 	World       *ywd.World
 	Children    [8]*Octree //consider making this an object not a pointer
 	Entites     []ywd.EntityId
-	BVH         *BVHNode
 	Ground      ywd.EntityId //used for the ground plan for testing
 	BoundingBox y3d.AABB
 	Parent      *Octree
@@ -78,7 +77,7 @@ func (o *Octree) CalculateBoundingBox() {
 		},
 	}
 	for _, p := range o.Entites {
-		b := o.World.GetComponent(p, ywd.BoundingBoxComponent).(Box).World
+		b := o.World.GetComponent(p, ywd.BoundingVolumeComponent).(Box).World
 		box.Max = y3d.Max(box.Max, b.Max)
 		box.Min = y3d.Min(box.Min, b.Min)
 	}
@@ -132,8 +131,6 @@ func (o *Octree) InitChild(pos int) {
 		Parent:      o,
 		Index:       pos,
 		Root:        o.Root,
-		BVH: NewSphereBVHNode(o.World, nil, nil, nil,
-			Sphere{}, ywd.NullEntity),
 	}
 
 }
@@ -146,7 +143,7 @@ func (o *Octree) ChopListToMe(entites *[]ywd.EntityId) {
 		if p == ywd.NullEntity {
 			return false
 		}
-		pbox := o.World.GetComponent(p, ywd.BoundingBoxComponent).(Box).World
+		pbox := o.World.GetComponent(p, ywd.BoundingVolumeComponent).(Box).World
 		if o.BoundingBox.Overlaps(pbox) {
 			if o.Entites == nil {
 				o.Entites = make([]ywd.EntityId, 0)
@@ -174,7 +171,7 @@ func (o *Octree) CreateChild() {
 
 func (o *Octree) BuildTree() {
 	entites := o.World.Query(
-		ywd.BoundingBoxComponent,
+		ywd.BoundingVolumeComponent,
 	)
 	o.Root = o
 	if len(entites) == 0 {
@@ -234,7 +231,7 @@ func (o *Octree) TestCollision(b y3d.AABB) (bool, ywd.EntityId) {
 		return false, ywd.NullEntity
 	}
 	for _, p := range o.Entites {
-		box := o.World.GetComponent(p, ywd.BoundingBoxComponent).(Box).World
+		box := o.World.GetComponent(p, ywd.BoundingVolumeComponent).(Box).World
 		if box.Overlaps(b) {
 			return true, p
 		}
@@ -264,7 +261,7 @@ func (o *Octree) TestCollisionWithRay(r y3d.Ray) (bool, ywd.EntityId, y3d.Vec3) 
 	var hit y3d.Vec3
 	var e ywd.EntityId
 	for _, p := range o.Entites {
-		pbox := o.World.GetComponent(p, ywd.BoundingBoxComponent).(Box).World
+		pbox := o.World.GetComponent(p, ywd.BoundingVolumeComponent).(Box).World
 		b, h := r.IntersectsAABB(pbox)
 		dist := y3d.Sub(h, r.O).Length()
 		fl := float32(math.MaxFloat32)
@@ -325,7 +322,7 @@ func (o *Octree) GetFloor(origin y3d.Vec3, from ywd.EntityId) (bool, y3d.Vec3) {
 		if p == from {
 			continue //remove self intersection
 		}
-		box := o.World.GetComponent(p, ywd.BoundingBoxComponent).(Box).World
+		box := o.World.GetComponent(p, ywd.BoundingVolumeComponent).(Box).World
 		if r.O.X < box.Min.X ||
 			r.O.X > box.Max.X ||
 			r.O.Y < box.Min.Y ||

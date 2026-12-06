@@ -33,7 +33,7 @@ func AddEntityRenderableData(
 	format := vm.Formats[vertexType]
 	stride := vm.Strides[vertexType]
 	box := yphy.BoundBox(int(stride), int(format[0].RelativeOffset), v, i)
-	world.AddComponent(ent, ywd.BoundingBoxComponent, box)
+	world.AddComponent(ent, ywd.BoundingVolumeComponent, box)
 	world.AddComponent(ent, ywd.RenderableComponent, renderable)
 	world.AddComponent(ent, ywd.ScaleComponent, scale)
 	return nil
@@ -61,8 +61,8 @@ func AddEntityAsInstance(w *ywd.World, holder ywd.EntityId, instance ywd.EntityI
 		instances := make([]ywd.EntityId, 0)
 		instances = append(instances, instance)
 		slices.Sort(instances)
-		box := w.GetComponent(holder, ywd.BoundingBoxComponent).(yphy.Box)
-		w.AddComponent(instance, ywd.BoundingBoxComponent, box)
+		box := w.GetComponent(holder, ywd.BoundingVolumeComponent).(yphy.Box)
+		w.AddComponent(instance, ywd.BoundingVolumeComponent, box)
 		w.AddComponent(holder, ywd.InstanceComponent, instances)
 		w.AddComponent(instance, ywd.InstanceOfComponent, holder)
 		return
@@ -70,8 +70,8 @@ func AddEntityAsInstance(w *ywd.World, holder ywd.EntityId, instance ywd.EntityI
 	instances := w.GetComponent(holder, ywd.InstanceComponent).([]ywd.EntityId)
 	instances = append(instances, instance)
 	slices.Sort(instances)
-	box := w.GetComponent(holder, ywd.BoundingBoxComponent).(yphy.Box)
-	w.AddComponent(instance, ywd.BoundingBoxComponent, box)
+	box := w.GetComponent(holder, ywd.BoundingVolumeComponent).(yphy.Box)
+	w.AddComponent(instance, ywd.BoundingVolumeComponent, box)
 	w.SetComponent(holder, ywd.InstanceComponent, instances)
 	w.AddComponent(instance, ywd.InstanceOfComponent, holder)
 }

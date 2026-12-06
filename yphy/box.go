@@ -44,9 +44,14 @@ func (b Box) Transform(m y3d.Mat4) Collider {
 }
 
 func (b Box) GetSize() float32 {
-	return 0
+	hs := b.World.GetHalfSize()
+	return hs.X * 2 * hs.Y * 2 * hs.Z * 2
 }
 func (bb Box) Grow(a, b Collider) Collider {
+	ab := a.(Box)
+	cb := b.(Box)
+	bb.World.Max = y3d.Max(ab.World.Max, cb.World.Max)
+	bb.World.Min = y3d.Min(ab.World.Min, cb.World.Min)
 	return bb
 }
 
@@ -73,9 +78,9 @@ func (b Box) GetColliderType() ColliderType {
 func (b Box) Intersects(c Collider) bool {
 	switch t := c.(type) {
 	case Box:
-		b.World.Overlaps(t.World)
+		return b.World.Overlaps(t.World)
 	case Plane:
-		t.World.IntersectsAABB(b.World)
+		return t.World.IntersectsAABB(b.World)
 	case Sphere:
 		return b.World.IntersectsSphere(t.World)
 	}
@@ -83,7 +88,13 @@ func (b Box) Intersects(c Collider) bool {
 }
 
 func (b Box) Growth(a Collider) float32 {
-	return 0
+	ab := a.(Box)
+	nb := y3d.AABB{
+		Max: y3d.Max(ab.World.Max, b.World.Max),
+		Min: y3d.Max(ab.World.Min, b.World.Min),
+	}
+	hs := nb.GetHalfSize()
+	return hs.X * 2 * hs.Y * 2 * hs.Z * 2
 }
 
 func (b Box) GenerateContact(c Collider, cq *ContactQueue) {

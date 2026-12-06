@@ -590,6 +590,9 @@ func (t *TestApplication) EditorFrame() {
 	if imgui.Button("Diretional light") {
 		directionalLight = !directionalLight
 	}
+	if imgui.Button("toggle BVH tree") {
+		t.engine.RenderManager.DrawBoundingTree = !t.engine.RenderManager.DrawBoundingTree
+	}
 	imgui.End()
 
 	if t.pickedEntity != ywd.NullEntity {

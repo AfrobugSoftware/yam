@@ -123,6 +123,7 @@ type RenderManager struct {
 	EnablePicking     bool
 	PickedEntity      ywd.EntityId
 	BoundingTree      *yphy.Octree
+	BvhTree           *yphy.BVHTreee
 	PickRay           y3d.Vec3
 	World             *ywd.World
 	DrawMode          uint32
@@ -719,7 +720,7 @@ func (r *RenderManager) ShadowPhase() {
 	gl.CullFace(gl.FRONT)
 	entities := r.World.Query(
 		ywd.RenderableComponent,
-		ywd.BoundingBoxComponent)
+		ywd.BoundingVolumeComponent)
 	r.RenderEntities(true, entities)
 	err := r.VertextManager.ForceRenderAll()
 	if err != nil {
@@ -831,7 +832,7 @@ func (r *RenderManager) PickPhase() {
 	//gl.CullFace(gl.FRONT)
 	entities := r.World.Query(
 		ywd.RenderableComponent,
-		ywd.BoundingBoxComponent)
+		ywd.BoundingVolumeComponent)
 	r.RenderEntities(true, entities)
 	err := r.VertextManager.ForceRenderAll()
 	if err != nil {
@@ -843,7 +844,7 @@ func (r *RenderManager) PickPhase() {
 func (r *RenderManager) Render() {
 	entities := r.World.Query(
 		ywd.RenderableComponent,
-		ywd.BoundingBoxComponent)
+		ywd.BoundingVolumeComponent)
 	r.RenderEntities(true, entities)
 	err := r.VertextManager.ForceRenderAll()
 	if err != nil {
@@ -990,7 +991,7 @@ func (r *RenderManager) HighlightPickedEntity() {
 	w := r.World
 	position := w.GetComponent(e, ywd.PositionComponent).(y3d.Vec3)
 	orientation := w.GetComponent(e, ywd.OrientationComponent).(y3d.Quaternion)
-	box := r.World.GetComponent(e, ywd.BoundingBoxComponent).(yphy.Box)
+	box := r.World.GetComponent(e, ywd.BoundingVolumeComponent).(yphy.Box)
 	r.DrawGizmo(position, orientation, box.World.GetHalfSize().X)
 	if r.DrawBoundingBoxes {
 		matrix := box.RenderBoxMatrix()
@@ -1011,10 +1012,10 @@ func (r *RenderManager) RenderBoundingBoxes() {
 	if r.World == nil {
 		return
 	}
-	entities := r.World.Query(ywd.BoundingBoxComponent)
+	entities := r.World.Query(ywd.BoundingVolumeComponent)
 	var total int
 	for i, e := range entities {
-		box := r.World.GetComponent(e, ywd.BoundingBoxComponent).(yphy.Box)
+		box := r.World.GetComponent(e, ywd.BoundingVolumeComponent).(yphy.Box)
 		matrix := box.RenderBoxMatrix()
 		matrixBytes := unsafe.Slice((*byte)(unsafe.Pointer(&matrix)), 64)
 		if total+len(matrixBytes) >= r.boundingboxssbocap {
@@ -1051,9 +1052,15 @@ func (r *RenderManager) RenderBoundingTree() {
 		return
 	}
 	r.BoundingTree.Traverse(&boundingMatrix)
+	// for _, bv := range *r.BvhTree {
+	// 	box := bv.BoundingVolume.(yphy.Box)
+	// 	boundingMatrix = append(boundingMatrix, box.RenderBoxMatrix())
+	// }
+	r.BvhTree.Traverse(&boundingMatrix)
 	if len(boundingMatrix) == 0 {
 		return //no bounds to draw
 	}
+
 	matrixBytes := unsafe.Slice((*byte)(unsafe.Pointer(reflect.ValueOf(boundingMatrix).Index(0).UnsafeAddr())),
 		int(unsafe.Sizeof(y3d.Mat4{}))*len(boundingMatrix))
 	if len(matrixBytes) >= r.boundingboxssbocap {
@@ -1097,7 +1104,7 @@ func (r *RenderManager) SortIntoPipelines(entites []ywd.EntityId) {
 func (r *RenderManager) DrawPipelines() {
 	entities := r.World.Query(
 		ywd.RenderableComponent,
-		ywd.BoundingBoxComponent,
+		ywd.BoundingVolumeComponent,
 		ywd.PipelineComponent)
 	r.SortIntoPipelines(entities)
 	for _, p := range r.Pipelines {
@@ -1214,7 +1221,7 @@ func (r *RenderManager) RenderEntities(cull bool, entities []ywd.EntityId) {
 					//entity has been removed
 					continue
 				}
-				box := r.World.GetComponent(ie, ywd.BoundingBoxComponent).(yphy.Box)
+				box := r.World.GetComponent(ie, ywd.BoundingVolumeComponent).(yphy.Box)
 				if cull && !box.IsVisiable(planes[:]) {
 					continue
 				}
@@ -1266,7 +1273,7 @@ func (r *RenderManager) RenderEntities(cull bool, entities []ywd.EntityId) {
 			mats = mats[:0]
 			tags = tags[:0]
 		} else {
-			box := r.World.GetComponent(e, ywd.BoundingBoxComponent).(yphy.Box)
+			box := r.World.GetComponent(e, ywd.BoundingVolumeComponent).(yphy.Box)
 			if cull && !box.IsVisiable(planes[:]) {
 				continue
 			}

@@ -1,6 +1,7 @@
 package yphy
 
 import (
+	"yam/y3d"
 	"yam/ywd"
 )
 
@@ -12,66 +13,123 @@ const (
 )
 
 type BVHNode struct {
-	Children       [2]*BVHNode
-	Parent         *BVHNode
+	Children       [2]int
+	Parent         int
 	BoundingVolume Collider
 	Body           ywd.EntityId
 	World          *ywd.World
 }
+type BVHTreee []BVHNode
 
-func NewSphereBVHNode(w *ywd.World, p, r, l *BVHNode, volume Collider, body ywd.EntityId) *BVHNode {
-	return &BVHNode{
-		World:          w,
-		Children:       [2]*BVHNode{r, l},
-		BoundingVolume: volume,
-		Body:           body,
-		Parent:         p,
+const (
+	BVH_ROOT = 0
+	BVH_NIL  = -1
+)
+
+var (
+	bvhQ = make([]int, 0)
+)
+
+func (bt BVHTreee) Traverse(m *[]y3d.Mat4) {
+	bvhQ = append(bvhQ[:0], BVH_ROOT)
+	for len(bvhQ) > 0 {
+		nl := len(bvhQ)
+		n := bvhQ[nl-1]
+		bvhQ = bvhQ[:nl-1]
+		if n == BVH_NIL {
+			continue
+		}
+		bvhQ = append(bvhQ, bt[n].Children[:]...)
+		box := bt[n].BoundingVolume.(Box)
+		*m = append(*m, box.RenderBoxMatrix())
 	}
 }
 
-func (s *BVHNode) IsLeaf() bool {
-	return s.Body != ywd.NullEntity
-}
-
-func (s *BVHNode) GetPotentialContacts(pc []PotentialContact) {
-	if s.IsLeaf() {
+func (bt BVHTreee) GetPotentialContacts(pc *[]PotentialContact) {
+	if len(bt) == 0 || bt[BVH_ROOT].IsLeaf() {
 		return
 	}
-	s.Children[0].GetPotentialContactWith(s.Children[1], pc)
-}
-
-func (s *BVHNode) GetPotentialContactWith(other *BVHNode, pc []PotentialContact) {
-	if !s.BoundingVolume.Intersects(
-		other.BoundingVolume) {
-		return
-	}
-	if s.IsLeaf() && other.IsLeaf() {
-		pc = append(pc, PotentialContact{s.Body, other.Body})
-		return
-	}
-	if other.IsLeaf() || (!s.IsLeaf() && s.BoundingVolume.GetSize() >= other.BoundingVolume.GetSize()) {
-		s.Children[0].GetPotentialContactWith(other, pc)
-		s.Children[1].GetPotentialContactWith(other, pc)
-	} else {
-		s.GetPotentialContactWith(other.Children[0], pc)
-		s.GetPotentialContactWith(other.Children[1], pc)
-	}
-}
-
-func (s *BVHNode) Insert(e ywd.EntityId) {
-	if s.IsLeaf() {
-		newNode := NewSphereBVHNode(s.World, s.Parent, nil, nil, s.BoundingVolume, s.Body)
-		s.Children[0] = newNode
-		s.Children[1] = NewSphereBVHNode(s.World, s, nil, nil,
-			s.World.GetComponent(e, ywd.ColliderComponent).(Collider), e)
-		s.Body = ywd.NullEntity
-		s.BoundingVolume.Grow(newNode.BoundingVolume, s.Children[1].BoundingVolume)
-	} else {
-		if s.Children[0].BoundingVolume.Growth(s.World.GetComponent(e, ywd.ColliderComponent).(Collider)) <=
-			s.Children[1].BoundingVolume.Growth(s.World.GetComponent(e, ywd.ColliderComponent).(Collider)) {
-			s.Children[0].Insert(e)
+	bvhQ = append(bvhQ[:0], BVH_ROOT, BVH_ROOT)
+	for len(bvhQ) > 0 {
+		n := len(bvhQ)
+		a, b := bvhQ[n-2], bvhQ[n-1]
+		bvhQ = bvhQ[:n-2]
+		na, nb := &bt[a], &bt[b]
+		if a == b {
+			if na.IsLeaf() {
+				continue
+			}
+			c0, c1 := na.Children[0], na.Children[1]
+			bvhQ = append(bvhQ, c0, c0, c1, c1, c0, c1)
+			continue
+		}
+		if !na.BoundingVolume.Intersects(nb.BoundingVolume) {
+			continue
+		}
+		aLeaf, bLeaf := na.IsLeaf(), nb.IsLeaf()
+		if aLeaf && bLeaf {
+			*pc = append(*pc, PotentialContact{na.Body, nb.Body})
+			continue
+		}
+		if bLeaf || (!aLeaf && na.BoundingVolume.GetSize() >= nb.BoundingVolume.GetSize()) {
+			bvhQ = append(bvhQ, na.Children[0], b, na.Children[1], b)
 		} else {
-			s.Children[1].Insert(e)
+			bvhQ = append(bvhQ, a, nb.Children[0], a, nb.Children[1])
 		}
 	}
+}
+
+func (bt *BVHTreee) Insert(w *ywd.World, e ywd.EntityId) {
+	bv := w.GetComponent(e, ywd.BoundingVolumeComponent).(Collider)
+	if len(*bt) == 0 {
+		//no nodes, add entity as the only node
+		*bt = append(*bt, BVHNode{
+			World:          w,
+			BoundingVolume: bv,
+			Parent:         BVH_NIL,
+			Children:       [2]int{BVH_NIL, BVH_NIL},
+			Body:           e,
+		})
+	} else {
+		bvhQ = append(bvhQ[:0], BVH_ROOT)
+		for len(bvhQ) > 0 {
+			nl := len(bvhQ)
+			n := bvhQ[nl-1]
+			bvhQ = bvhQ[:nl-1]
+
+			if (*bt)[n].IsLeaf() {
+				newNode := BVHNode{
+					World:          w,
+					Parent:         n,
+					BoundingVolume: bv,
+					Children:       [2]int{BVH_NIL, BVH_NIL},
+					Body:           e,
+				}
+				bv2 := w.GetComponent((*bt)[n].Body, ywd.BoundingVolumeComponent).(Collider)
+				oldNode := BVHNode{
+					World:          w,
+					Parent:         n,
+					BoundingVolume: bv2,
+					Children:       [2]int{BVH_NIL, BVH_NIL},
+					Body:           (*bt)[n].Body,
+				}
+				i := len(*bt)
+				*bt = append(*bt, newNode, oldNode)
+				(*bt)[n].Body = ywd.NullEntity
+				(*bt)[n].Children = [2]int{i, i + 1}
+				(*bt)[n].BoundingVolume = (*bt)[n].BoundingVolume.Grow(bv, bv2)
+			} else {
+				a := (*bt)[n].Children[0]
+				b := (*bt)[n].Children[1]
+				if (*bt)[a].BoundingVolume.Growth(bv) <= (*bt)[b].BoundingVolume.Growth(bv) {
+					bvhQ = append(bvhQ, a)
+				} else {
+					bvhQ = append(bvhQ, b)
+				}
+			}
+		}
+	}
+}
+func (s *BVHNode) IsLeaf() bool {
+	return s.Body != ywd.NullEntity
 }

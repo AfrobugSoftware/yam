@@ -68,19 +68,19 @@ func UpdateHierarchyBoundingVolume(w *ywd.World, root ywd.EntityId) {
 	for i := len(order) - 1; i > 0; i-- {
 		e := order[i]
 		transform := w.GetComponent(e, ywd.TransformComponent).(y3d.Transform)
-		box := w.GetComponent(e, ywd.BoundingBoxComponent).(yphy.Box)
+		box := w.GetComponent(e, ywd.BoundingVolumeComponent).(yphy.Box)
 		box = box.Transform(transform.World).(yphy.Box)
 		if w.HasComponent(e, ywd.HierarchyComponent) {
 			h := w.GetComponent(e, ywd.HierarchyComponent).(ywd.Hierarchy)
 			if len(h.Children) > 0 {
 				for _, c := range h.Children {
-					b := w.GetComponent(c, ywd.BoundingBoxComponent).(yphy.Box)
+					b := w.GetComponent(c, ywd.BoundingVolumeComponent).(yphy.Box)
 					box.World.Max = y3d.Max(box.World.Max, b.World.Max)
 					box.World.Min = y3d.Min(box.World.Min, b.World.Min)
 				}
 			}
 		}
-		w.SetComponent(e, ywd.BoundingBoxComponent, box)
+		w.SetComponent(e, ywd.BoundingVolumeComponent, box)
 	}
 }
 
@@ -90,21 +90,20 @@ func UpdateTranform(w *ywd.World) {
 		ywd.OrientationComponent,
 		ywd.ScaleComponent,
 		ywd.TransformComponent,
-		ywd.BoundingBoxComponent,
+		ywd.BoundingVolumeComponent,
 	)
 	for _, e := range entites {
 		wg.Go(func() {
 			scale := w.GetComponent(e, ywd.ScaleComponent).(y3d.Vec3)
 			position := w.GetComponent(e, ywd.PositionComponent).(y3d.Vec3)
 			orientation := w.GetComponent(e, ywd.OrientationComponent).(y3d.Quaternion)
-			box := w.GetComponent(e, ywd.BoundingBoxComponent).(yphy.Box)
+			box := w.GetComponent(e, ywd.BoundingVolumeComponent).(yphy.Box)
 			transform := y3d.Transform{}
 			transform.World = y3d.TRS(position,
 				orientation,
 				scale)
-			//box = box.TransformScale(position, scale)
-			box = box.Transform(transform.World).(yphy.Box)
-			w.SetComponent(e, ywd.BoundingBoxComponent, box)
+			box = box.TransformScale(position, scale)
+			w.SetComponent(e, ywd.BoundingVolumeComponent, box)
 			w.SetComponent(e, ywd.TransformComponent, transform)
 		})
 	}
@@ -125,30 +124,34 @@ func UpdateColliders(w *ywd.World) {
 	wg.Wait()
 }
 
-// no broad phase, need to find how to build the BVH for board phase
-func GetContacts(cq *yphy.ContactQueue, w *ywd.World) {
-	entites := w.Query(ywd.ColliderComponent)
-	es = append(es, entites...)
-start:
+func UpdateBVH(w *ywd.World, bvh *yphy.BVHTreee) {
+	*bvh = (*bvh)[:0] //clear tree
+	entites := w.Query(ywd.BoundingVolumeComponent)
 	for _, e := range entites {
-		for _, f := range es {
-			if e == f {
+		bvh.Insert(w, e)
+	}
+}
+
+// no broad phase, need to find how to build the BVH for board phase
+func GetContacts(cq *yphy.ContactQueue, bvh *yphy.BVHTreee, w *ywd.World) {
+	pc := &[]yphy.PotentialContact{}
+	bvh.GetPotentialContacts(pc)
+	for _, p := range *pc {
+		e := p[0]
+		f := p[1]
+		if w.HasComponent(e, ywd.ColliderComponent) &&
+			w.HasComponent(f, ywd.ColliderComponent) {
+			colliderE := w.GetComponent(e, ywd.ColliderComponent).(yphy.Collider)
+			if colliderE.GetColliderType() == yphy.COLLIDER_PLANE {
 				continue
 			}
-			if w.HasComponent(e, ywd.ColliderComponent) &&
-				w.HasComponent(f, ywd.ColliderComponent) {
-				colliderE := w.GetComponent(e, ywd.ColliderComponent).(yphy.Collider)
-				if colliderE.GetColliderType() == yphy.COLLIDER_PLANE {
-					continue start
-				}
-				colliderF := w.GetComponent(f, ywd.ColliderComponent).(yphy.Collider)
-				if colliderE.Intersects(colliderF) {
-					colliderE.GenerateContact(colliderF, cq)
-				}
+			colliderF := w.GetComponent(f, ywd.ColliderComponent).(yphy.Collider)
+			if colliderE.Intersects(colliderF) {
+				colliderE.GenerateContact(colliderF, cq)
 			}
 		}
-		es = es[1:]
 	}
+
 }
 
 func UpdateMovement(w *ywd.World, deltaTime float32) {
