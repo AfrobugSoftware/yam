@@ -259,6 +259,11 @@ func (m *Mat3) Transpose() {
 	m[1], m[2], m[3], m[5], m[6], m[7] = m[3], m[6], m[1], m[7], m[2], m[5]
 }
 
+func (m Mat3) TransformTranspose(v Vec3) Vec3 {
+	m.Transpose()
+	return m.MulVec3(v)
+}
+
 func Scale(s Vec3) Mat4 {
 	return Mat4{
 		s.X, 0, 0, 0,

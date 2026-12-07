@@ -136,7 +136,7 @@ func (p Plane) IntersectsAABB(aabb AABB) bool {
 		min.Z = aabb.Max.Z
 		max.Z = aabb.Min.Z
 	}
-	if n := Dot(p.N, min) + p.D; n > 0 {
+	if n := Dot(p.N, min) - p.D; n > 0 {
 		return false
 	}
 	if n := Dot(p.N, max) + p.D; n >= 0 {

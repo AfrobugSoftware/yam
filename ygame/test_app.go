@@ -468,10 +468,13 @@ func (t *TestApplication) ShotBullet() {
 		ie1 := w.NewEntity()
 		w.AddComponent(ie1, ywd.TransformComponent, y3d.NewTransform())
 		ycore.AddEntityAsInstance(w, t.boxEnt, ie1)
+		bv := w.GetComponent(ie1, ywd.BoundingVolumeComponent).(yphy.Collider).(yphy.Box)
+		bv.Body = ie1
 		w.AddComponent(ie1, ywd.PositionComponent, o.O)
+		w.AddComponent(ie1, ywd.ColliderComponent, bv.ToOBB())
 		w.AddComponent(ie1, ywd.OrientationComponent, y3d.IdenQuat())
 		w.AddComponent(ie1, ywd.ScaleComponent, y3d.Vec3{X: 0.25, Y: 0.25, Z: 0.25})
-		w.AddComponent(ie1, ywd.VelocityComponent, y3d.Smul(o.D, 35))
+		w.AddComponent(ie1, ywd.VelocityComponent, y3d.Smul(o.D, 15))
 		w.AddComponent(ie1, ywd.InverseMassComponent, float32(1.0/2.0))
 		w.AddComponent(ie1, ywd.AccelerationComponent, y3d.Vec3{
 			X: 0.0,

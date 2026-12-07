@@ -19,6 +19,15 @@ func BoundOrientedBox(stride, relativeOffset int, dataV, dataI *bytes.Buffer) Or
 }
 
 func (b OrientedBox) Intersects(c Collider) bool {
+	switch t := c.(type) {
+	case Box:
+		fmt.Println(t.World)
+		return false
+	case Plane:
+		radius := b.World.Project(t.World.N)
+		dist := y3d.Dot(t.World.N, b.World.Center) - radius
+		return dist <= t.World.D
+	}
 	return false
 }
 
@@ -39,6 +48,8 @@ func (b OrientedBox) GenerateContact(c Collider, cq *ContactQueue) {
 	switch t := c.(type) {
 	case Box:
 		fmt.Println(t.World)
+	case Plane:
+		GenerateContactOrientedBoxPlane(cq, b, t)
 	}
 
 }

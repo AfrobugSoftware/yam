@@ -105,6 +105,15 @@ func (b Box) Growth(a Collider) float32 {
 	return hs.X * 2 * hs.Y * 2 * hs.Z * 2
 }
 
+func (b Box) ToOBB() Collider {
+	return OrientedBox{
+		Local:  b.Local.ToOBB(),
+		World:  b.World.ToOBB(),
+		Body:   b.Body,
+		Offset: b.Offset,
+	}
+}
+
 func (b Box) GenerateContact(c Collider, cq *ContactQueue) {
 	switch t := c.(type) {
 	case Box:
