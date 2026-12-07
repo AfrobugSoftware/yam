@@ -64,7 +64,8 @@ func NewEngine(title string, width, height int32) (*Engine, error) {
 	gEngine.ForceRegistry = yphy.NewForceRegistry()
 	gEngine.Editor = ycore.NewEditor(window)
 	gEngine.InputManager.Editor = gEngine.Editor
-	gEngine.RenderManager.BvhTree = &yphy.BVHTreee{}
+	bt := make(yphy.BVHTreee, 0, 1000)
+	gEngine.RenderManager.BvhTree = &bt
 	gEngine.RenderManager.Window = window
 	return gEngine, nil
 }
@@ -98,8 +99,9 @@ func (g *Engine) Update(dt float64) {
 	//remove the bounding tree from renderer
 	//g.RenderManager.BoundingTree.BuildTree()
 	//g.RenderManager.BoundingTree.GenerateContacts(g.ContactQueue)
-	ycore.UpdateBVH(g.RenderManager.World, g.RenderManager.BvhTree)
 	ycore.GetContacts(g.ContactQueue, g.RenderManager.BvhTree, g.RenderManager.World)
+	ycore.UpdateBVH(g.RenderManager.World, g.RenderManager.BvhTree)
+	ycore.RemoveFromWorld(g.RenderManager.World)
 	g.ContactQueue.ResolveContacts(float32(dt))
 	//*g.RenderManager.BvhTree = (*g.RenderManager.BvhTree)[:0] //is this sensible ?
 }

@@ -1,6 +1,7 @@
 package ycore
 
 import (
+	"slices"
 	"sync"
 	"yam/y3d"
 	"yam/yphy"
@@ -84,6 +85,24 @@ func UpdateHierarchyBoundingVolume(w *ywd.World, root ywd.EntityId) {
 	}
 }
 
+func RemoveFromWorld(w *ywd.World) {
+	entites := w.Query(ywd.PositionComponent)
+	for _, e := range entites {
+		position := w.GetComponent(e, ywd.PositionComponent).(y3d.Vec3)
+		if position.Y < -10 {
+			if w.HasComponent(e, ywd.InstanceOfComponent) {
+				i := w.GetComponent(e, ywd.InstanceOfComponent).(ywd.EntityId)
+				intances := w.GetComponent(i, ywd.InstanceComponent).([]ywd.EntityId)
+				intances = slices.DeleteFunc(intances, func(ie ywd.EntityId) bool {
+					return ie == e
+				})
+				w.SetComponent(i, ywd.InstanceComponent, intances)
+			}
+			w.DestroyEntity(e)
+		}
+	}
+}
+
 func UpdateTranform(w *ywd.World) {
 	entites := w.Query(
 		ywd.PositionComponent,
@@ -142,9 +161,6 @@ func GetContacts(cq *yphy.ContactQueue, bvh *yphy.BVHTreee, w *ywd.World) {
 		if w.HasComponent(e, ywd.ColliderComponent) &&
 			w.HasComponent(f, ywd.ColliderComponent) {
 			colliderE := w.GetComponent(e, ywd.ColliderComponent).(yphy.Collider)
-			if colliderE.GetColliderType() == yphy.COLLIDER_PLANE {
-				continue
-			}
 			colliderF := w.GetComponent(f, ywd.ColliderComponent).(yphy.Collider)
 			if colliderE.Intersects(colliderF) {
 				colliderE.GenerateContact(colliderF, cq)

@@ -74,6 +74,7 @@ func (bb Sphere) Grow(a, b Collider) Collider {
 	bb.World.Grow(as.World, bs.World)
 	nb := Sphere{
 		World: bb.World,
+		Local: bb.World,
 	}
 	return nb
 }
@@ -157,9 +158,9 @@ func (s Sphere) RenderSphereMatrix() y3d.Mat4 {
 
 func (s Sphere) Transform(m y3d.Mat4) Collider {
 	//problem is the scale
-	ms := m.Mul(s.Offset)
-	s.World.C = ms.MulVec3W(s.Local.C)
-	scale := ms.GetMaxScale()
+	//ms := m.Mul(s.Offset)
+	s.World.C = m.MulVec3W(s.Local.C)
+	scale := m.GetMaxScale()
 	s.World.R = s.Local.R * scale
 	return s
 }

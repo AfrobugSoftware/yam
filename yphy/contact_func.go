@@ -1,7 +1,6 @@
 package yphy
 
 import (
-	"fmt"
 	"math"
 	"unsafe"
 	"yam/y3d"
@@ -52,8 +51,6 @@ func GenerateContactPlaneSphere(cq *ContactQueue, t Plane, s Sphere) {
 	if dist > 0 {
 		return
 	}
-	fmt.Println(dist)
-	fmt.Println("contact")
 	contact := Contact{
 		World:                   cq.World,
 		Position:                y3d.Sub(s.World.C, y3d.Smul(t.World.N, s.World.R)),

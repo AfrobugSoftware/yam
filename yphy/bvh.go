@@ -45,8 +45,9 @@ func (bt BVHTreee) Traverse(m *[]y3d.Mat4) {
 	}
 }
 
-func (bt BVHTreee) GetPotentialContacts(pc *[]PotentialContact) {
-	if len(bt) == 0 || bt[BVH_ROOT].IsLeaf() {
+func (bt *BVHTreee) GetPotentialContacts(pc *[]PotentialContact) {
+	t := *bt
+	if len(t) == 0 || t[BVH_ROOT].IsLeaf() {
 		return
 	}
 	bvhQ = append(bvhQ[:0], BVH_ROOT, BVH_ROOT)
@@ -54,7 +55,7 @@ func (bt BVHTreee) GetPotentialContacts(pc *[]PotentialContact) {
 		n := len(bvhQ)
 		a, b := bvhQ[n-2], bvhQ[n-1]
 		bvhQ = bvhQ[:n-2]
-		na, nb := &bt[a], &bt[b]
+		na, nb := &t[a], &t[b]
 		if a == b {
 			if na.IsLeaf() {
 				continue
@@ -91,43 +92,33 @@ func (bt *BVHTreee) Insert(w *ywd.World, e ywd.EntityId) {
 			Body:           e,
 		})
 	} else {
-		bvhQ = append(bvhQ[:0], BVH_ROOT)
-		for len(bvhQ) > 0 {
-			nl := len(bvhQ)
-			n := bvhQ[nl-1]
-			bvhQ = bvhQ[:nl-1]
-
-			if (*bt)[n].IsLeaf() {
-				newNode := BVHNode{
-					World:          w,
-					Parent:         n,
-					BoundingVolume: bv,
-					Children:       [2]int{BVH_NIL, BVH_NIL},
-					Body:           e,
-				}
-				bv2 := w.GetComponent((*bt)[n].Body, ywd.BoundingVolumeComponent).(Collider)
-				oldNode := BVHNode{
-					World:          w,
-					Parent:         n,
-					BoundingVolume: bv2,
-					Children:       [2]int{BVH_NIL, BVH_NIL},
-					Body:           (*bt)[n].Body,
-				}
-				i := len(*bt)
-				*bt = append(*bt, newNode, oldNode)
-				(*bt)[n].Body = ywd.NullEntity
-				(*bt)[n].Children = [2]int{i, i + 1}
-				(*bt)[n].BoundingVolume = (*bt)[n].BoundingVolume.Grow(bv, bv2)
+		n := BVH_ROOT
+		for !(*bt)[n].IsLeaf() {
+			(*bt)[n].BoundingVolume = (*bt)[n].BoundingVolume.Grow((*bt)[n].BoundingVolume, bv)
+			a := (*bt)[n].Children[0]
+			b := (*bt)[n].Children[1]
+			if (*bt)[a].BoundingVolume.Growth(bv) <= (*bt)[b].BoundingVolume.Growth(bv) {
+				n = a
 			} else {
-				a := (*bt)[n].Children[0]
-				b := (*bt)[n].Children[1]
-				if (*bt)[a].BoundingVolume.Growth(bv) <= (*bt)[b].BoundingVolume.Growth(bv) {
-					bvhQ = append(bvhQ, a)
-				} else {
-					bvhQ = append(bvhQ, b)
-				}
+				n = b
 			}
 		}
+		old := (*bt)[n]
+		i := len(*bt)
+		(*bt) = append((*bt), BVHNode{World: w,
+			Parent:         n,
+			BoundingVolume: bv,
+			Children:       [2]int{BVH_NIL, BVH_NIL},
+			Body:           e},
+			BVHNode{World: w,
+				Parent:         n,
+				BoundingVolume: old.BoundingVolume,
+				Children:       [2]int{BVH_NIL, BVH_NIL},
+				Body:           old.Body})
+
+		(*bt)[n].Body = ywd.NullEntity
+		(*bt)[n].Children = [2]int{i, i + 1}
+		(*bt)[n].BoundingVolume = (*bt)[n].BoundingVolume.Grow(bv, old.BoundingVolume)
 	}
 }
 func (s *BVHNode) IsLeaf() bool {
