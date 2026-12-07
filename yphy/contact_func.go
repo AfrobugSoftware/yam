@@ -4,6 +4,7 @@ import (
 	"math"
 	"unsafe"
 	"yam/y3d"
+	"yam/ywd"
 )
 
 func GenerateContactBoxSphere(cq *ContactQueue, t Box, s Sphere) {
@@ -57,7 +58,7 @@ func GenerateContactPlaneSphere(cq *ContactQueue, t Plane, s Sphere) {
 		Normal:                  t.World.N,
 		Penetration:             -dist,
 		A:                       s.Body,
-		B:                       t.Body,
+		B:                       ywd.NullEntity, //plane is null
 		CoefficentOfRestitution: cq.Restitution,
 		Friction:                cq.Friction,
 	}

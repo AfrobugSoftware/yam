@@ -50,8 +50,16 @@ func (b Box) GetSize() float32 {
 func (bb Box) Grow(a, b Collider) Collider {
 	ab := a.(Box)
 	cb := b.(Box)
-	bb.World.Max = y3d.Max(ab.World.Max, cb.World.Max)
-	bb.World.Min = y3d.Min(ab.World.Min, cb.World.Min)
+	bb.World.Max = y3d.Vec3{
+		X: max(ab.World.Max.X, cb.World.Max.X),
+		Y: max(ab.World.Max.Y, cb.World.Max.Y),
+		Z: max(ab.World.Max.Z, cb.World.Max.Z),
+	}
+	bb.World.Min = y3d.Vec3{
+		X: min(ab.World.Min.X, cb.World.Min.X),
+		Y: min(ab.World.Min.Y, cb.World.Min.Y),
+		Z: min(ab.World.Min.Z, cb.World.Min.Z),
+	}
 	return bb
 }
 

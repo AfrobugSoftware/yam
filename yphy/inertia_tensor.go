@@ -16,6 +16,7 @@ func NewInertiaTensor(tensor y3d.Mat3) InertiaTensor {
 
 //this transform should only orient the tensor
 //there is no scale or translation
+// MbMaMb-1
 func (it *InertiaTensor) Transform(q y3d.Quaternion) {
 	m := q.RotMat()
 	t4 := m[0]*it.Local[0] + m[1]*it.Local[3] + m[2]*it.Local[6]

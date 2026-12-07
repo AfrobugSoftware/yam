@@ -6,9 +6,10 @@ import (
 )
 
 type PotentialContact [2]ywd.EntityId
+type ContactT int
 
 const (
-	CONTACT_A = iota
+	CONTACT_A ContactT = iota
 	CONTACT_B
 )
 
@@ -45,11 +46,32 @@ func (bt BVHTreee) Traverse(m *[]y3d.Mat4) {
 	}
 }
 
-func (bt *BVHTreee) GetPotentialContacts(pc *[]PotentialContact) {
+func (bt *BVHTreee) GetVisableSet(planes []y3d.Vec4) []ywd.EntityId {
+	bvhQ = append(bvhQ[:0], BVH_ROOT)
+	entites := make([]ywd.EntityId, 0, len(*bt))
+	t := *bt
+	for len(bvhQ) > 0 {
+		nl := len(bvhQ)
+		n := bvhQ[nl-1]
+		bvhQ = bvhQ[:nl-1]
+		if t[n].IsLeaf() {
+			entites = append(entites, t[n].Body)
+			continue
+		}
+		box := t[n].BoundingVolume.(Box)
+		if box.IsVisiable(planes) {
+			bvhQ = append(bvhQ, t[n].Children[:]...)
+		}
+	}
+	return entites
+}
+
+func (bt *BVHTreee) GetPotentialContacts() (pc []PotentialContact) {
 	t := *bt
 	if len(t) == 0 || t[BVH_ROOT].IsLeaf() {
 		return
 	}
+	pc = make([]PotentialContact, 0, len(*bt)*2)
 	bvhQ = append(bvhQ[:0], BVH_ROOT, BVH_ROOT)
 	for len(bvhQ) > 0 {
 		n := len(bvhQ)
@@ -69,7 +91,7 @@ func (bt *BVHTreee) GetPotentialContacts(pc *[]PotentialContact) {
 		}
 		aLeaf, bLeaf := na.IsLeaf(), nb.IsLeaf()
 		if aLeaf && bLeaf {
-			*pc = append(*pc, PotentialContact{na.Body, nb.Body})
+			pc = append(pc, PotentialContact{na.Body, nb.Body})
 			continue
 		}
 		if bLeaf || (!aLeaf && na.BoundingVolume.GetSize() >= nb.BoundingVolume.GetSize()) {
@@ -78,6 +100,7 @@ func (bt *BVHTreee) GetPotentialContacts(pc *[]PotentialContact) {
 			bvhQ = append(bvhQ, a, nb.Children[0], a, nb.Children[1])
 		}
 	}
+	return
 }
 
 func (bt *BVHTreee) Insert(w *ywd.World, e ywd.EntityId) {

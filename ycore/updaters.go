@@ -36,6 +36,13 @@ func UpdateHierarchyTransform(w *ywd.World, root ywd.EntityId) {
 		transform.Local = y3d.TRS(position,
 			orientation,
 			scale)
+		//the tensor is still local to the entity in,
+		//need to figure out a way to transform it to the world space of the parent
+		if w.HasComponent(e, ywd.InertiaTensorComponent) {
+			t := w.GetComponent(e, ywd.InertiaTensorComponent).(yphy.InertiaTensor)
+			t.Transform(orientation)
+			w.SetComponent(e, ywd.InertiaTensorComponent, t)
+		}
 		if w.HasComponent(e, ywd.HierarchyComponent) {
 			h := w.GetComponent(e, ywd.HierarchyComponent).(ywd.Hierarchy)
 			if h.Parent == ywd.NullEntity {
@@ -121,6 +128,11 @@ func UpdateTranform(w *ywd.World) {
 			transform.World = y3d.TRS(position,
 				orientation,
 				scale)
+			if w.HasComponent(e, ywd.InertiaTensorComponent) {
+				t := w.GetComponent(e, ywd.InertiaTensorComponent).(yphy.InertiaTensor)
+				t.Transform(orientation)
+				w.SetComponent(e, ywd.InertiaTensorComponent, t)
+			}
 			box = box.TransformScale(position, scale)
 			w.SetComponent(e, ywd.BoundingVolumeComponent, box)
 			w.SetComponent(e, ywd.TransformComponent, transform)
@@ -153,9 +165,8 @@ func UpdateBVH(w *ywd.World, bvh *yphy.BVHTreee) {
 
 // no broad phase, need to find how to build the BVH for board phase
 func GetContacts(cq *yphy.ContactQueue, bvh *yphy.BVHTreee, w *ywd.World) {
-	pc := &[]yphy.PotentialContact{}
-	bvh.GetPotentialContacts(pc)
-	for _, p := range *pc {
+	pc := bvh.GetPotentialContacts()
+	for _, p := range pc {
 		e := p[0]
 		f := p[1]
 		if w.HasComponent(e, ywd.ColliderComponent) &&

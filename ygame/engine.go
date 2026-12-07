@@ -87,6 +87,7 @@ func (g *Engine) Update(dt float64) {
 	if g.App != nil {
 		g.App.Update(dt)
 	}
+	ycore.RemoveFromWorld(g.RenderManager.World)
 	g.ForceRegistry.Update(g.RenderManager.World, float32(dt))
 	yphy.IntegrateParticles(g.RenderManager.World, float32(dt))
 	yphy.IntegrateRigidBodies(g.RenderManager.World, float32(dt))
@@ -95,15 +96,9 @@ func (g *Engine) Update(dt float64) {
 	ycore.UpdateTranform(g.RenderManager.World)
 	ycore.UpdateColliders(g.RenderManager.World)
 	ycore.UpdateAnimation(g.RenderManager.World, float32(dt))
-
-	//remove the bounding tree from renderer
-	//g.RenderManager.BoundingTree.BuildTree()
-	//g.RenderManager.BoundingTree.GenerateContacts(g.ContactQueue)
-	ycore.GetContacts(g.ContactQueue, g.RenderManager.BvhTree, g.RenderManager.World)
 	ycore.UpdateBVH(g.RenderManager.World, g.RenderManager.BvhTree)
-	ycore.RemoveFromWorld(g.RenderManager.World)
 	g.ContactQueue.ResolveContacts(float32(dt))
-	//*g.RenderManager.BvhTree = (*g.RenderManager.BvhTree)[:0] //is this sensible ?
+	ycore.GetContacts(g.ContactQueue, g.RenderManager.BvhTree, g.RenderManager.World)
 }
 
 func (g *Engine) Draw() {

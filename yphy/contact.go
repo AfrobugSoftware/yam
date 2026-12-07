@@ -102,6 +102,17 @@ func (p *Contact) resolveInterpenetration() {
 		p.World.SetComponent(p.B, ywd.PositionComponent, posb)
 	}
 }
+func (p *Contact) GetPointOfApplication(w *ywd.World, c ContactT) y3d.Vec3 {
+	var e ywd.EntityId
+	switch c {
+	case CONTACT_A:
+		e = p.A
+	case CONTACT_B:
+		e = p.B
+	}
+	position := w.GetComponent(e, ywd.PositionComponent).(y3d.Vec3)
+	return y3d.Sub(p.Position, position)
+}
 
 type ContactQueue struct {
 	World       *ywd.World
