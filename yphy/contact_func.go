@@ -450,7 +450,7 @@ func GenerateContactBoxPlane(cq *ContactQueue, t Box, s Plane) {
 				Normal:                  s.World.N,
 				Penetration:             -dist,
 				A:                       t.Body,
-				B:                       s.Body,
+				B:                       ywd.NullEntity, //plane should be null, assume immoveable
 				CoefficentOfRestitution: cq.Restitution,
 				Friction:                cq.Friction,
 			}
@@ -470,7 +470,7 @@ func GenerateContactOrientedBoxPlane(cq *ContactQueue, t OrientedBox, s Plane) {
 				Normal:                  s.World.N,
 				Penetration:             -dist,
 				A:                       t.Body,
-				B:                       s.Body,
+				B:                       ywd.NullEntity,
 				CoefficentOfRestitution: cq.Restitution,
 				Friction:                cq.Friction,
 			}

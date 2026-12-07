@@ -1,8 +1,10 @@
 package yphy
 
 import (
+	"math"
 	"sort"
 	"sync"
+	"unsafe"
 	"yam/y3d"
 	"yam/ywd"
 )
@@ -14,6 +16,7 @@ type Contact struct {
 	CoefficentOfRestitution float32
 	Friction                float32
 	Penetration             float32
+	Basis                   y3d.Mat3
 	A, B                    ywd.EntityId
 }
 
@@ -114,6 +117,33 @@ func (p *Contact) GetPointOfApplication(w *ywd.World, c ContactT) y3d.Vec3 {
 	return y3d.Sub(p.Position, position)
 }
 
+func (p *Contact) CalcBasis() {
+	m := y3d.Mat3{}
+	mv := unsafe.Slice((*y3d.Vec3)(unsafe.Pointer(&m)), 3)
+	mv[0] = p.Normal
+	if y3d.Abs(p.Normal.X) > y3d.Abs(p.Normal.Y) {
+		//s := y3d.FastInvSqrt(p.Normal.X*p.Normal.X + p.Normal.Z*p.Normal.Z)
+		s := float32(math.Sqrt(float64(p.Normal.X*p.Normal.X + p.Normal.Z*p.Normal.Z)))
+		mv[1].X = p.Normal.Z * s
+		mv[1].Y = 0
+		mv[1].Z = -p.Normal.X * s
+
+		mv[2].X = p.Normal.Y * mv[1].X
+		mv[2].Y = p.Normal.Z*mv[1].X - p.Normal.X*mv[1].Z
+		mv[2].Z = -p.Normal.Y * mv[1].X
+	} else {
+		s := float32(math.Sqrt(float64(p.Normal.Y*p.Normal.Y + p.Normal.Z*p.Normal.Z)))
+		mv[1].X = 0
+		mv[1].Y = -p.Normal.Z * s
+		mv[1].Z = p.Normal.Y * s
+
+		mv[2].X = p.Normal.Y*mv[1].Z - p.Normal.Z*mv[1].Y
+		mv[2].Y = -p.Normal.X * mv[1].Z
+		mv[2].Z = p.Normal.X * mv[1].Z
+	}
+	p.Basis = m
+}
+
 type ContactQueue struct {
 	World       *ywd.World
 	Friction    float32
@@ -132,7 +162,7 @@ func NewContactQueue(w *ywd.World) *ContactQueue {
 func (cq *ContactQueue) PushBack(contact Contact) {
 	cq.mu.Lock()
 	defer cq.mu.Unlock()
-
+	contact.CalcBasis()
 	cq.contacts = append(cq.contacts, contact)
 }
 
