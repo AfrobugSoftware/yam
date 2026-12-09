@@ -94,7 +94,8 @@ func (bt *BVHTreee) GetPotentialContacts() (pc []PotentialContact) {
 			pc = append(pc, PotentialContact{na.Body, nb.Body})
 			continue
 		}
-		if bLeaf || (!aLeaf && na.BoundingVolume.GetSize() >= nb.BoundingVolume.GetSize()) {
+		if bLeaf || (!aLeaf && na.BoundingVolume.GetSize() >=
+			nb.BoundingVolume.GetSize()) {
 			bvhQ = append(bvhQ, na.Children[0], b, na.Children[1], b)
 		} else {
 			bvhQ = append(bvhQ, a, nb.Children[0], a, nb.Children[1])

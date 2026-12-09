@@ -396,7 +396,7 @@ func loadSkeleton(doc *gltf.Document, skin *gltf.Skin, data map[int][]byte) ([]*
 	n := len(skin.Joints)
 	mats := make([]y3d.Mat4, n)
 	for i := range mats {
-		mats[i] = y3d.Identity
+		mats[i] = y3d.Identity4x4
 	}
 	if skin.InverseBindMatrices != nil {
 		m, err := loadInverseBindMats(doc, doc.Accessors[*skin.InverseBindMatrices], data)

@@ -378,7 +378,7 @@ func (v *VertexCache) AddRenderState(baseInstance int, flag ...PerObjectRenderSt
 		return nil
 	}
 	if baseInstance+len(flag) >= int(v.MaxInstances) {
-		return errors.New("invalid matrix instance range")
+		return errors.New("invalid render buffer instance range")
 	}
 	ptr := gl.MapNamedBufferRange(
 		v.RenderStateSSBO,
@@ -388,13 +388,13 @@ func (v *VertexCache) AddRenderState(baseInstance int, flag ...PerObjectRenderSt
 	)
 	if ptr == nil {
 		CheckError()
-		return errors.New("cannot load world matrix")
+		return errors.New("cannot load render state buffer")
 	}
 	slice := unsafe.Slice((*PerObjectRenderState)(ptr), len(flag))
 	copy(slice, flag)
 	if !gl.UnmapNamedBuffer(v.RenderStateSSBO) {
 		CheckError()
-		return errors.New("cannot release world matrix buffer")
+		return errors.New("cannot release render state buffer")
 	}
 	return CheckError()
 }
@@ -410,7 +410,17 @@ func (v *VertexCache) AddMatrix(baseInstance int, world ...y3d.Mat4) error {
 		world  y3d.Mat4
 		normal y3d.Mat4
 	}
-	out := make([]outObject, len(world))
+	ptr := gl.MapNamedBufferRange(
+		v.WorldMatrixSSBO,
+		int(unsafe.Sizeof(outObject{}))*int(baseInstance),
+		int(len(world)*int(unsafe.Sizeof(outObject{}))),
+		gl.MAP_WRITE_BIT|gl.MAP_INVALIDATE_RANGE_BIT,
+	)
+	if ptr == nil {
+		CheckError()
+		return errors.New("cannot load world matrix")
+	}
+	out := unsafe.Slice((*outObject)(ptr), len(world))
 	for i := range world {
 		hold := world[i]
 		out[i].world = hold
@@ -421,15 +431,10 @@ func (v *VertexCache) AddMatrix(baseInstance int, world ...y3d.Mat4) error {
 		out[i].normal.Invert()
 		out[i].normal.Transpose()
 	}
-	count := int(unsafe.Sizeof(outObject{})) * len(world)
-	addr := unsafe.Pointer(reflect.ValueOf(out).Index(0).UnsafeAddr())
-	b := unsafe.Slice((*byte)(addr), count)
-
-	gl.NamedBufferSubData(v.WorldMatrixSSBO,
-		int(baseInstance)*int(unsafe.Sizeof(outObject{})),
-		count,
-		gl.Ptr(b),
-	)
+	if !gl.UnmapNamedBuffer(v.WorldMatrixSSBO) {
+		CheckError()
+		return errors.New("cannot release world matrix buffer")
+	}
 	return CheckError()
 }
 

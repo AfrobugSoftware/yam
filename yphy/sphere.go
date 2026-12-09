@@ -141,7 +141,7 @@ func BoundSphere(stride, relativeOffset int, dataV, dataI *bytes.Buffer) Sphere 
 			C: center,
 			R: radius,
 		},
-		Offset: y3d.Identity,
+		Offset: y3d.Identity4x4,
 	}
 }
 

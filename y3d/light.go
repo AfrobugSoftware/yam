@@ -30,7 +30,7 @@ func (l *Light) GetTransform() Mat4 {
 	case l.Flag & DIR_LIGHT:
 		return LookAt(Vec3{}, Vec3{}, UNIT_Y)
 	}
-	return Identity
+	return Identity4x4
 }
 
 func (p *Light) SetFlag(flag uint32) {

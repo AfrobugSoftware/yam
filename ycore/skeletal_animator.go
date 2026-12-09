@@ -33,8 +33,8 @@ func NewJoint(
 		Parent:   parent,
 		Name:     name,
 		BindPose: bindPose,
-		World:    y3d.Identity,
-		Local:    y3d.Identity,
+		World:    y3d.Identity4x4,
+		Local:    y3d.Identity4x4,
 		Children: make([]int, 0),
 	}
 	return j

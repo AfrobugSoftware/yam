@@ -5,12 +5,18 @@ import "yam/y3d"
 type InertiaTensor struct {
 	Local y3d.Mat3
 	World y3d.Mat3
+
+	inverse y3d.Mat3
 }
 
+func (it *InertiaTensor) InverseTransform(v y3d.Vec3) y3d.Vec3 {
+	return it.inverse.MulVec3(v)
+}
 func NewInertiaTensor(tensor y3d.Mat3) InertiaTensor {
 	return InertiaTensor{
-		Local: tensor.Inverse(),
-		World: y3d.Identity3x3,
+		Local:   tensor,
+		World:   y3d.Identity3x3,
+		inverse: tensor.Inverse(),
 	}
 }
 
@@ -40,4 +46,5 @@ func (it *InertiaTensor) Transform(q y3d.Quaternion) {
 	it.World[6] = t52*m[0] + t57*m[1] + t62*m[2]
 	it.World[7] = t52*m[3] + t57*m[4] + t62*m[5]
 	it.World[8] = t52*m[6] + t57*m[7] + t62*m[8]
+	it.inverse = it.World.Inverse()
 }

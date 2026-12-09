@@ -28,8 +28,8 @@ func NewContext(width, height float32) *Context {
 }
 
 func (io *Context) prepare(width, height, near, far float32) {
-	io.view = y3d.Identity
-	io.proj = y3d.Identity
+	io.view = y3d.Identity4x4
+	io.proj = y3d.Identity4x4
 	io.proj[0] = 2.0 / float32(width)
 	io.proj[5] = 2.0 / float32(height)
 	io.proj[10] = 1.0 / (far - near)

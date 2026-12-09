@@ -18,7 +18,7 @@ func NewBox() Box {
 	return Box{
 		Local:  y3d.UnitAABB,
 		World:  y3d.UnitAABB,
-		Offset: y3d.Identity,
+		Offset: y3d.Identity4x4,
 	}
 }
 func (b Box) Pick(ray y3d.Ray) (bool, y3d.Vec3) {
@@ -171,7 +171,7 @@ func BoundBox(stride, relativeOffset int, dataV, dataI *bytes.Buffer) Box {
 	}
 	return Box{
 		Local:  box,
-		Offset: y3d.Identity,
+		Offset: y3d.Identity4x4,
 	}
 }
 

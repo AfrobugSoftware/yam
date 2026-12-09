@@ -13,8 +13,8 @@ type Transform struct {
 
 func NewTransform() Transform {
 	return Transform{
-		Local: Identity,
-		World: Identity,
+		Local: Identity4x4,
+		World: Identity4x4,
 	}
 }
 

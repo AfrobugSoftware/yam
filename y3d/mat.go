@@ -18,7 +18,7 @@ type Mat4 [16]float32
 type Mat3 [9]float32
 type Mat2 [4]float32
 
-var Identity = Mat4{
+var Identity4x4 = Mat4{
 	1, 0, 0, 0,
 	0, 1, 0, 0,
 	0, 0, 1, 0,
@@ -169,7 +169,7 @@ func (m1 *Mat4) MulWith(c float32) {
 func (m1 *Mat4) Invert() {
 	det := m1.Det()
 	if det < NearZero {
-		*m1 = Identity //do not know if this is valid
+		*m1 = Identity4x4 //do not know if this is valid
 		return
 	}
 
@@ -259,9 +259,12 @@ func (m *Mat3) Transpose() {
 	m[1], m[2], m[3], m[5], m[6], m[7] = m[3], m[6], m[1], m[7], m[2], m[5]
 }
 
-func (m Mat3) TransformTranspose(v Vec3) Vec3 {
-	m.Transpose()
-	return m.MulVec3(v)
+func (m *Mat3) TransformTranspose(v Vec3) Vec3 {
+	return Vec3{
+		X: v.X*m[0] + v.Y*m[1] + v.Z*m[2],
+		Y: v.X*m[3] + v.Y*m[4] + v.Z*m[5],
+		Z: v.X*m[6] + v.Y*m[7] + v.Z*m[8],
+	}
 }
 
 func Scale(s Vec3) Mat4 {

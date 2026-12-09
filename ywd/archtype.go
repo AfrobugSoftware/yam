@@ -329,6 +329,25 @@ func (w *World) HasComponent(entity EntityId, cid ...ComponentId) bool {
 	return record.archetype.key.containsAll(cid)
 }
 
+func (w *World) Gather(entity EntityId, cids ...ComponentId) map[ComponentId]Component {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	record := w.entities[entity]
+	if record == nil {
+		return nil
+	}
+	a := record.archetype
+	row := record.row
+	comps := make(map[ComponentId]Component)
+	for _, cid := range cids {
+		store := reflect.ValueOf(a.storageBuffer[cid]).Elem()
+		slc := store.Field(0)
+		comps[cid] = slc.Index(row).Interface()
+	}
+	return comps
+}
+
 func (w *World) RemoveComponent(entity EntityId, cid ComponentId) {
 	w.mu.Lock()
 	defer w.mu.Unlock()

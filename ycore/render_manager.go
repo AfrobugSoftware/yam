@@ -191,31 +191,31 @@ func NewRenderManager(window *sdl.Window, width, height int) *RenderManager {
 			Z: 1,
 			W: 1,
 		},
-		View2D: y3d.Identity,
+		View2D: y3d.Identity4x4,
 		View3D: [4]y3d.Mat4{
-			y3d.Identity,
-			y3d.Identity,
-			y3d.Identity,
-			y3d.Identity,
+			y3d.Identity4x4,
+			y3d.Identity4x4,
+			y3d.Identity4x4,
+			y3d.Identity4x4,
 		},
 		InverseView3D: [4]y3d.Mat4{
-			y3d.Identity,
-			y3d.Identity,
-			y3d.Identity,
-			y3d.Identity,
+			y3d.Identity4x4,
+			y3d.Identity4x4,
+			y3d.Identity4x4,
+			y3d.Identity4x4,
 		},
-		Proj2D: y3d.Identity,
+		Proj2D: y3d.Identity4x4,
 		ProjO: [4]y3d.Mat4{
-			y3d.Identity,
-			y3d.Identity,
-			y3d.Identity,
-			y3d.Identity,
+			y3d.Identity4x4,
+			y3d.Identity4x4,
+			y3d.Identity4x4,
+			y3d.Identity4x4,
 		},
 		ProjP: [4]y3d.Mat4{
-			y3d.Identity,
-			y3d.Identity,
-			y3d.Identity,
-			y3d.Identity,
+			y3d.Identity4x4,
+			y3d.Identity4x4,
+			y3d.Identity4x4,
+			y3d.Identity4x4,
 		},
 		Mode:           MODE_3D_PERSPECTIVE,
 		DrawMode:       gl.TRIANGLES,
@@ -440,7 +440,7 @@ func (r *RenderManager) DestroyFrameBuffer() {
 }
 
 func (r *RenderManager) Prepare2D(width, height, near, far float32) {
-	r.View2D = y3d.Identity
+	r.View2D = y3d.Identity4x4
 	r.Proj2D[0] = 2.0 / float32(width)
 	r.Proj2D[5] = 2.0 / float32(height)
 	r.Proj2D[10] = 1.0 / (far - near)
@@ -466,8 +466,8 @@ func (r *RenderManager) CalcViewProj() {
 		a = &r.ProjP[r.Stage]
 		b = &r.View3D[r.Stage]
 	default:
-		a = &y3d.Identity
-		b = &y3d.Identity
+		a = &y3d.Identity4x4
+		b = &y3d.Identity4x4
 	}
 	r.ViewProj = (*a).Mul(*b)
 	m := r.ViewProj
@@ -745,7 +745,7 @@ func (r *RenderManager) RenderShadowMap() {
 	gl.DrawArrays(gl.TRIANGLES, 0, 6)
 }
 
-func (r *RenderManager) GetConnersOfView() []y3d.Vec3 {
+func (r *RenderManager) GetConnersOfView() [8]y3d.Vec3 {
 	near := r.Near[DEFAULT_STAGE]
 	far := r.Far[DEFAULT_STAGE]
 	fov := r.Fov[DEFAULT_STAGE]
@@ -760,7 +760,7 @@ func (r *RenderManager) GetConnersOfView() []y3d.Vec3 {
 	farY := far * tanHalf
 	farZ := far
 
-	return []y3d.Vec3{
+	return [8]y3d.Vec3{
 		{X: -nearX, Y: nearY, Z: nearZ},  //near top left
 		{X: -nearX, Y: -nearY, Z: nearZ}, //near bottom left
 		{X: nearX, Y: nearY, Z: nearZ},   //near top right
@@ -1132,7 +1132,7 @@ func (r *RenderManager) GetFrustumPlanes() [6]y3d.Vec4 {
 
 func (r *RenderManager) CreateLightViewForShadow() {
 	if len(r.Lights) == 0 {
-		r.View3D[SHADOW_STAGE] = y3d.Identity
+		r.View3D[SHADOW_STAGE] = y3d.Identity4x4
 		return
 	}
 	l := r.Lights[0]            //for now just the 0 index
@@ -1148,14 +1148,13 @@ func (r *RenderManager) CreateLightViewForShadow() {
 	for i, c := range conners {
 		conners[i] = r.InverseView3D[DEFAULT_STAGE].MulVec3W(c)
 	}
-	worldConners := [8]y3d.Vec3{}
-	copy(worldConners[:], conners)
+	worldConners := conners
 	dir := y3d.Vec3{X: l.Pos.X, Y: l.Pos.Y, Z: l.Pos.Z}
 	view := r.CreateCameraPosDir(y3d.Vec3{}, dir)
 	for i, c := range conners {
 		conners[i] = view.MulVec3W(c)
 	}
-	aabb := y3d.AABBFromPoints(conners)
+	aabb := y3d.AABBFromPoints(conners[:])
 	bottomLeft := y3d.Vec3{X: aabb.Min.X, Y: aabb.Min.Y, Z: aabb.Min.Z}
 	topRight := y3d.Vec3{X: aabb.Max.X, Y: aabb.Max.Y, Z: aabb.Min.Z}
 	lightPos := y3d.Smul(y3d.Add(bottomLeft, topRight), 0.5)
