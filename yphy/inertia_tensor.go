@@ -48,3 +48,22 @@ func (it *InertiaTensor) Transform(q y3d.Quaternion) {
 	it.World[8] = t52*m[6] + t57*m[7] + t62*m[8]
 	it.inverse = it.World.Inverse()
 }
+
+func CuboidTensor(mass float32, d y3d.Vec3) y3d.Mat3 {
+	twelveth := float32(1.0 / 12.0)
+	return y3d.Mat3{
+		twelveth * mass * (d.Y*d.Y + d.Z*d.Z), 0, 0,
+		0, twelveth * mass * (d.X*d.X + d.Z*d.Z), 0,
+		0, 0, twelveth * mass * (d.X*d.X + d.Y*d.Y),
+	}
+}
+
+//sphere with contant density
+func SphereTensor(mass, radius float32) y3d.Mat3 {
+	d := float32(2.0/5.0) * mass * radius * radius
+	return y3d.Mat3{
+		d, 0, 0,
+		0, d, 0,
+		0, 0, d,
+	}
+}

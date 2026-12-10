@@ -91,6 +91,16 @@ func ProdQuaternion(qin ...Quaternion) Quaternion {
 	return qout
 }
 
+func (q *Quaternion) Update(v Vec3) {
+	qout := Quaternion{0, v.X, v.Y, v.Z}
+	var w, x, y, z float32
+	w = qout.W*q.W - qout.X*q.X - qout.Y*q.Y - qout.Z*q.Z
+	x = qout.W*q.X + qout.X*q.W + qout.Y*q.Z - qout.Z*q.Y
+	y = qout.W*q.Y + qout.Y*q.W + qout.Z*q.X - qout.X*q.Z
+	z = qout.W*q.Z + qout.Z*q.W + qout.X*q.Y - qout.Y*q.X
+	*q = Quaternion{w, x, y, z}
+}
+
 func (q Quaternion) Unit() Quaternion {
 	mag := float32(math.Sqrt(float64(q.W*q.W + q.X*q.X + q.Y*q.Y + q.Z*q.Z)))
 	if mag == 0 {

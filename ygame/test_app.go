@@ -447,6 +447,9 @@ func (t *TestApplication) AddSphere() {
 		w.AddComponent(ie1, ywd.ColliderComponent, c)
 		w.AddComponent(ie1, ywd.OrientationComponent, y3d.IdenQuat())
 		w.AddComponent(ie1, ywd.ScaleComponent, y3d.Vec3{X: 0.25, Y: 0.25, Z: 0.25})
+		w.AddComponent(ie1, ywd.InertiaTensorComponent, yphy.NewInertiaTensor(yphy.SphereTensor(
+			float32(1.0/2.0), c.Local.R,
+		)))
 		w.AddComponent(ie1, ywd.VelocityComponent, y3d.Smul(o.D, 15))
 		w.AddComponent(ie1, ywd.InverseMassComponent, float32(1.0/2.0))
 		w.AddComponent(ie1, ywd.MoveComponent, &ycore.Move{})
@@ -472,6 +475,9 @@ func (t *TestApplication) ShotBullet() {
 		bv.Body = ie1
 		w.AddComponent(ie1, ywd.PositionComponent, o.O)
 		w.AddComponent(ie1, ywd.ColliderComponent, bv.ToOBB())
+		w.AddComponent(ie1, ywd.InertiaTensorComponent, yphy.NewInertiaTensor(yphy.CuboidTensor(
+			float32(1.0/2.0), bv.Local.GetHalfSize(),
+		)))
 		w.AddComponent(ie1, ywd.OrientationComponent, y3d.IdenQuat())
 		w.AddComponent(ie1, ywd.ScaleComponent, y3d.Vec3{X: 0.25, Y: 0.25, Z: 0.25})
 		w.AddComponent(ie1, ywd.VelocityComponent, y3d.Smul(o.D, 15))
