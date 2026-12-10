@@ -57,17 +57,16 @@ func IntegrateRigidBodies(w *ywd.World, dt float32) {
 			position := w.GetComponent(e, ywd.PositionComponent).(y3d.Vec3)
 			orientation := w.GetComponent(e, ywd.OrientationComponent).(y3d.Quaternion)
 			velocity := w.GetComponent(e, ywd.VelocityComponent).(y3d.Vec3)
-			inverseMass := w.GetComponent(e, ywd.InverseMassComponent).(float32)
-			accleration := w.GetComponent(e, ywd.AccelerationComponent).(y3d.Vec3)
-			force := w.GetComponent(e, ywd.ForceComponent).(y3d.Vec3)
 			angularVelocity := w.GetComponent(e, ywd.AngularVelocityComponent).(y3d.Vec3)
-			torque := w.GetComponent(e, ywd.TorqueComponent).(y3d.Vec3)
+			inverseMass := w.GetComponent(e, ywd.InverseMassComponent).(float32)
 			inertiaTensor := w.GetComponent(e, ywd.InertiaTensorComponent).(InertiaTensor)
+			torque := w.GetComponent(e, ywd.TorqueComponent).(y3d.Vec3)
+			force := w.GetComponent(e, ywd.ForceComponent).(y3d.Vec3)
+			accleration := w.GetComponent(e, ywd.AccelerationComponent).(y3d.Vec3)
 
-			inertiaTensor.Transform(orientation)
 			retAcc := accleration
 			retAcc = retAcc.AddScale(force, inverseMass)
-			angularAcceleration := inertiaTensor.World.MulVec3(torque)
+			angularAcceleration := inertiaTensor.InverseTransform(torque)
 
 			velocity = velocity.AddScale(retAcc, dt)
 			velocity = y3d.Smul(velocity, float32(math.Pow(float64(0.99), float64(dt))))
@@ -77,10 +76,11 @@ func IntegrateRigidBodies(w *ywd.World, dt float32) {
 
 			position = position.AddScale(velocity, dt)
 			orientation = orientation.AddScale(angularVelocity, dt)
-
+			orientation = orientation.Unit()
+			inertiaTensor.Transform(orientation)
 			force = y3d.Vec3{}
 			torque = y3d.Vec3{}
-
+			w.SetComponent(e, ywd.InertiaTensorComponent, inertiaTensor)
 			w.SetComponent(e, ywd.PositionComponent, position)
 			w.SetComponent(e, ywd.OrientationComponent, orientation)
 			w.SetComponent(e, ywd.VelocityComponent, velocity)

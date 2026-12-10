@@ -239,7 +239,7 @@ func (t *TestApplication) Update(deltaTime float64) {
 	t.ProcessInput(float32(deltaTime))
 	t.EditorFrame()
 	t.UpdatePickedEntity()
-	t.Scale()
+	t.Scale(float32(deltaTime))
 	t.AddBox()
 	t.AddSphere()
 	t.ShotBullet()
@@ -451,6 +451,7 @@ func (t *TestApplication) AddSphere() {
 			float32(1.0/2.0), c.Local.R,
 		)))
 		w.AddComponent(ie1, ywd.VelocityComponent, y3d.Smul(o.D, 15))
+		w.AddComponent(ie1, ywd.AngularVelocityComponent, y3d.ZEROV3)
 		w.AddComponent(ie1, ywd.InverseMassComponent, float32(1.0/2.0))
 		w.AddComponent(ie1, ywd.MoveComponent, &ycore.Move{})
 		w.AddComponent(ie1, ywd.AccelerationComponent, y3d.Vec3{
@@ -459,6 +460,7 @@ func (t *TestApplication) AddSphere() {
 			Z: 0.0,
 		})
 		w.AddComponent(ie1, ywd.ForceComponent, y3d.Vec3{})
+		w.AddComponent(ie1, ywd.TorqueComponent, y3d.Vec3{})
 	}
 }
 
@@ -481,6 +483,7 @@ func (t *TestApplication) ShotBullet() {
 		w.AddComponent(ie1, ywd.OrientationComponent, y3d.IdenQuat())
 		w.AddComponent(ie1, ywd.ScaleComponent, y3d.Vec3{X: 0.25, Y: 0.25, Z: 0.25})
 		w.AddComponent(ie1, ywd.VelocityComponent, y3d.Smul(o.D, 15))
+		w.AddComponent(ie1, ywd.AngularVelocityComponent, y3d.ZEROV3)
 		w.AddComponent(ie1, ywd.InverseMassComponent, float32(1.0/2.0))
 		w.AddComponent(ie1, ywd.AccelerationComponent, y3d.Vec3{
 			X: 0.0,
@@ -488,19 +491,22 @@ func (t *TestApplication) ShotBullet() {
 			Z: 0.0,
 		})
 		w.AddComponent(ie1, ywd.ForceComponent, y3d.Vec3{})
+		w.AddComponent(ie1, ywd.TorqueComponent, y3d.Vec3{})
 	}
 }
 
-func (t *TestApplication) Scale() {
+func (t *TestApplication) Scale(dt float32) {
 	im := t.engine.InputManager
 	w := t.engine.Level.World
 	if t.pickedEntity != ywd.NullEntity {
 		scale := w.GetComponent(t.pickedEntity, ywd.ScaleComponent).(y3d.Vec3)
-		if im.GetKeyState(sdl.SCANCODE_KP_PLUS) == ycore.BUTTON_PRESSED {
-			scale = y3d.Add(scale, y3d.Vec3{X: 0.25, Y: 0.25, Z: 0.25})
+		if im.GetKeyState(sdl.SCANCODE_KP_PLUS) == ycore.BUTTON_PRESSED ||
+			im.GetKeyState(sdl.SCANCODE_KP_PLUS) == ycore.BUTTON_HELD {
+			scale = scale.AddScale(y3d.Vec3{X: 1.25, Y: 1.25, Z: 1.25}, dt)
 		}
-		if im.GetKeyState(sdl.SCANCODE_KP_MINUS) == ycore.BUTTON_PRESSED {
-			scale = y3d.Sub(scale, y3d.Vec3{X: 0.25, Y: 0.25, Z: 0.25})
+		if im.GetKeyState(sdl.SCANCODE_KP_MINUS) == ycore.BUTTON_PRESSED ||
+			im.GetKeyState(sdl.SCANCODE_KP_MINUS) == ycore.BUTTON_HELD {
+			scale = scale.AddScale(y3d.Vec3{X: 1.25, Y: 1.25, Z: 1.25}, -dt)
 			//need to clamp to zero if not itwould shear or flip
 		}
 		w.SetComponent(t.pickedEntity, ywd.ScaleComponent, scale)

@@ -128,11 +128,6 @@ func UpdateTranform(w *ywd.World) {
 			transform.World = y3d.TRS(position,
 				orientation,
 				scale)
-			if w.HasComponent(e, ywd.InertiaTensorComponent) {
-				t := w.GetComponent(e, ywd.InertiaTensorComponent).(yphy.InertiaTensor)
-				t.Transform(orientation)
-				w.SetComponent(e, ywd.InertiaTensorComponent, t)
-			}
 			box = box.TransformScale(position, scale)
 			w.SetComponent(e, ywd.BoundingVolumeComponent, box)
 			w.SetComponent(e, ywd.TransformComponent, transform)

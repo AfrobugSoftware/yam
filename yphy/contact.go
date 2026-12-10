@@ -69,22 +69,6 @@ func (p *Contact) CalculateDesiredVelocityChange(dt float32) {
 func (p *Contact) DoVelocityChange(ABody,
 	BBody map[ywd.ComponentId]ywd.Component) (velocity, rotation [2]y3d.Vec3) {
 	w := p.World
-	ABody = w.Gather(p.A,
-		ywd.PositionComponent,
-		ywd.OrientationComponent,
-		ywd.VelocityComponent,
-		ywd.AngularVelocityComponent,
-		ywd.InverseMassComponent,
-		ywd.InertiaTensorComponent)
-	if p.B != ywd.NullEntity {
-		BBody = w.Gather(p.B,
-			ywd.PositionComponent,
-			ywd.OrientationComponent,
-			ywd.VelocityComponent,
-			ywd.AngularVelocityComponent,
-			ywd.InverseMassComponent,
-			ywd.InertiaTensorComponent)
-	}
 	//calculate impluse per velocity change
 	var impulse y3d.Vec3
 	if p.Friction == 0 {
@@ -349,8 +333,9 @@ type ContactQueue struct {
 
 func NewContactQueue(w *ywd.World) *ContactQueue {
 	return &ContactQueue{
-		World:    w,
-		contacts: make([]Contact, 0),
+		World:       w,
+		contacts:    make([]Contact, 0),
+		Restitution: 1,
 	}
 }
 
@@ -513,4 +498,6 @@ func (cq *ContactQueue) ResolveContacts(dt float32) {
 	cq.PrepareContacts(dt)
 	cq.AdjustPosition(dt)
 	cq.AdjustVelocity(dt)
+
+	cq.contacts = cq.contacts[:0]
 }
