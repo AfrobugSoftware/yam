@@ -22,7 +22,7 @@ func (p Plane) Transform(w y3d.Mat4) Collider {
 	i := w
 	i.Invert()
 	i.Transpose()
-	n := i.MulVec3(p.Local.N)
+	n := y3d.Normalize(i.MulVec3(p.Local.N))
 	o := y3d.Smul(p.Local.N, p.Local.D)
 	o4 := w.MulVec4(y3d.Vec4{
 		X: o.X,

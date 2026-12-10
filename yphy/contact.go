@@ -90,7 +90,7 @@ func (p *Contact) DoVelocityChange(ABody,
 		impulse = p.Basis.MulVec3(impulseContact)
 		velocity[CONTACT_A] = y3d.Smul(impulse, ABody[ywd.InverseMassComponent].(float32))
 		impulseTorque := y3d.Cross(p.RelativePosition[CONTACT_A], impulse)
-		rotation[CONTACT_B] = ATensor.InverseTransform(impulseTorque)
+		rotation[CONTACT_A] = ATensor.InverseTransform(impulseTorque)
 
 		w.SetComponent(p.A, ywd.VelocityComponent,
 			y3d.Add(ABody[ywd.VelocityComponent].(y3d.Vec3), velocity[CONTACT_A]))
@@ -175,7 +175,7 @@ func (p *Contact) DoPositionChange(ABody, BBody map[ywd.ComponentId]ywd.Componen
 	impulsePerMove := ATensor.InverseTransform(impulsiveTorque)
 	angularChange[CONTACT_A] = y3d.Smul(impulsePerMove, angularMove[CONTACT_A]/angularInertia[CONTACT_A])
 	orientation := ABody[ywd.OrientationComponent].(y3d.Quaternion)
-	orientation.AddScale(angularChange[CONTACT_A], 1.0)
+	orientation = orientation.AddScale(angularChange[CONTACT_A], 1.0)
 	w.SetComponent(p.A, ywd.OrientationComponent, orientation)
 
 	if BBody != nil {
@@ -187,7 +187,7 @@ func (p *Contact) DoPositionChange(ABody, BBody map[ywd.ComponentId]ywd.Componen
 		impulsePerMove := BTensor.InverseTransform(impulsiveTorque)
 		angularChange[CONTACT_B] = y3d.Smul(impulsePerMove, angularMove[CONTACT_B]/angularInertia[CONTACT_B])
 		orientation := ABody[ywd.OrientationComponent].(y3d.Quaternion)
-		orientation.AddScale(angularChange[CONTACT_B], 1.0)
+		orientation = orientation.AddScale(angularChange[CONTACT_B], 1.0)
 		w.SetComponent(p.A, ywd.OrientationComponent, orientation)
 	}
 	return
@@ -335,7 +335,7 @@ func NewContactQueue(w *ywd.World) *ContactQueue {
 	return &ContactQueue{
 		World:       w,
 		contacts:    make([]Contact, 0),
-		Restitution: 1,
+		Restitution: 0.5,
 	}
 }
 
@@ -349,8 +349,8 @@ func (cq *ContactQueue) AdjustPosition(dt float32) {
 	w := cq.World
 	var p *Contact
 	var deltaPosition y3d.Vec3
-	index := 0
 	for range PositionIterations {
+		index := len(cq.contacts)
 		max := float32(y3d.NearZero)
 		for i := range cq.contacts {
 			if cq.contacts[i].Penetration > max {
@@ -410,9 +410,9 @@ func (cq *ContactQueue) AdjustPosition(dt float32) {
 func (cq *ContactQueue) AdjustVelocity(dt float32) {
 	w := cq.World
 	var p *Contact
-	index := 0
 	var deltaVelocity y3d.Vec3
 	for range VelocityIterations {
+		index := len(cq.contacts)
 		max := float32(y3d.NearZero)
 		for i := range cq.contacts {
 			if cq.contacts[i].DesiredVelovityChange > max {
