@@ -8,12 +8,6 @@ import (
 // AI - GENERATED
 // It was the last resort
 
-type DeepCopier interface {
-	DeepCopy() any
-}
-
-var deepCopierType = reflect.TypeFor[DeepCopier]()
-
 func DeepCopy[T any](src T) T {
 	return deepCopyAny(src).(T)
 }
@@ -38,12 +32,6 @@ type copier struct {
 }
 
 func (c *copier) copy(dst, src reflect.Value) {
-	if src.CanInterface() && src.Type().Implements(deepCopierType) &&
-		!(src.Kind() == reflect.Pointer && src.IsNil()) {
-		dst.Set(reflect.ValueOf(src.Interface().(DeepCopier).DeepCopy()))
-		return
-	}
-
 	switch src.Kind() {
 	case reflect.Pointer:
 		if src.IsNil() {
