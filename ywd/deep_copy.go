@@ -5,9 +5,6 @@ import (
 	"unsafe"
 )
 
-// AI - GENERATED
-// It was the last resort
-
 func DeepCopy[T any](src T) T {
 	return deepCopyAny(src).(T)
 }

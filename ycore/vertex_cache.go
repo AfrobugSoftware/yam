@@ -467,7 +467,10 @@ func (v *VertexCache) BindTextures() {
 	if len(v.Textures) == 0 {
 		return
 	}
-	if TEXTURE_UNITS_LOCATION != -1 {
+	var lastProg int32
+	gl.GetIntegerv(gl.CURRENT_PROGRAM, &lastProg)
+	tex_location := gl.GetUniformLocation(uint32(lastProg), gl.Str("textures"+"\x00"))
+	if tex_location != -1 {
 		for i, t := range v.Textures {
 			v.Samplers = append(v.Samplers, int32(i))
 			gl.BindTextureUnit(uint32(i), t)
@@ -476,7 +479,7 @@ func (v *VertexCache) BindTextures() {
 				panic(err)
 			}
 		}
-		gl.Uniform1iv(TEXTURE_UNITS_LOCATION, int32(len(v.Samplers)), &v.Samplers[0])
+		gl.Uniform1iv(tex_location, int32(len(v.Samplers)), &v.Samplers[0])
 	}
 }
 
@@ -486,13 +489,17 @@ func (v *VertexCache) DrawCache() error {
 	}
 	if v.NumDrawCommands != 0 {
 		//how to handle framebuffer operations ??? in pipelines
-		v.BindTextures()
-		gl.BindVertexArray(v.Vao)
-		gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, WORLD_MATRIX_BINDING, v.WorldMatrixSSBO)
-		gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, JOINTS_SSBO_BINDING, v.JointSSBO)
-		gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, RENDER_FLAG_BINDING, v.RenderStateSSBO)
-		gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, TAG_BUFFER_BINDING, v.TagSSBO)
-		gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, PBR_MATERIAL_BINDING, v.PBRMaterialSSBO)
+		var lastVAO int32
+		gl.GetIntegerv(gl.VERTEX_ARRAY_BINDING, &lastVAO)
+		if v.Vao != uint32(lastVAO) {
+			v.BindTextures()
+			gl.BindVertexArray(v.Vao)
+			gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, WORLD_MATRIX_BINDING, v.WorldMatrixSSBO)
+			gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, JOINTS_SSBO_BINDING, v.JointSSBO)
+			gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, RENDER_FLAG_BINDING, v.RenderStateSSBO)
+			gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, TAG_BUFFER_BINDING, v.TagSSBO)
+			gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, PBR_MATERIAL_BINDING, v.PBRMaterialSSBO)
+		}
 		gl.BindBuffer(gl.DRAW_INDIRECT_BUFFER, v.DrawCommandBo)
 		switch v.DrawMode {
 		case gl.TRIANGLES, gl.LINES, gl.LINE_STRIP:

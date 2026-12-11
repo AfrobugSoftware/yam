@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	VelocityLimit       float32 = 0.5 //
+	VelocityLimit       float32 = 0.25 //
 	AngularLimitContant float32 = 0.2
 	PositionIterations  int
 	VelocityIterations  int
@@ -73,9 +73,9 @@ func (p *Contact) DoVelocityChange(ABody,
 	var impulse y3d.Vec3
 	ATensor := ABody[ywd.InertiaTensorComponent].(InertiaTensor)
 	if p.Friction == 0 {
-		DeltaVelocity := y3d.Cross(p.RelativePosition[CONTACT_A], p.Normal)
-		DeltaVelocity = ATensor.InverseTransform(DeltaVelocity)
-		DeltaVelocity = y3d.Cross(DeltaVelocity, p.RelativePosition[CONTACT_A]) //velocity change per unit impulse
+		DeltaVelocity := y3d.Cross(p.RelativePosition[CONTACT_A], p.Normal)     //unit impulse
+		DeltaVelocity = ATensor.InverseTransform(DeltaVelocity)                 //rotation/angular velocity change per unit impulse
+		DeltaVelocity = y3d.Cross(DeltaVelocity, p.RelativePosition[CONTACT_A]) //linear velocity change per unit impulse caused by the rotation
 		dv := y3d.Dot(DeltaVelocity, p.Normal) + ABody[ywd.InverseMassComponent].(float32)
 		if BBody != nil {
 			BTensor := BBody[ywd.InertiaTensorComponent].(InertiaTensor)

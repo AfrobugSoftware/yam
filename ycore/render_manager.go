@@ -87,11 +87,6 @@ type Renderable struct {
 	I, V, P       *bytes.Buffer //hold the data in mem??
 }
 
-// locations
-var (
-	TEXTURE_UNITS_LOCATION int32 = -1
-)
-
 type RenderManager struct {
 	Context           sdl.GLContext
 	Window            *sdl.Window
@@ -794,7 +789,7 @@ func (r *RenderManager) EntitiesRenderPhase() {
 	r.RenderGrid()
 
 	gl.UseProgram(r.ActiveProgram)
-	TEXTURE_UNITS_LOCATION = gl.GetUniformLocation(r.ActiveProgram, gl.Str("textures"+"\x00"))
+
 	gl.Enable(gl.DEPTH_TEST)
 	gl.DepthFunc(gl.LESS)
 	gl.Enable(gl.CULL_FACE)
@@ -804,7 +799,6 @@ func (r *RenderManager) EntitiesRenderPhase() {
 	gl.Enable(gl.FRAMEBUFFER_SRGB)
 	r.Render()
 	gl.Disable(gl.FRAMEBUFFER_SRGB)
-	TEXTURE_UNITS_LOCATION = -1
 }
 
 func (r *RenderManager) Draw() {
