@@ -15,7 +15,7 @@ const (
 )
 
 const (
-	MAX_PRIMITIVE = 10000
+	MAX_PRIMITIVE = 100
 )
 
 // render flags
@@ -172,9 +172,9 @@ func NewVertexCache(
 	gl.NamedBufferStorage(pickSSBO, int(4*maxInstances), nil, gl.DYNAMIC_STORAGE_BIT|gl.MAP_WRITE_BIT)
 
 	gl.CreateBuffers(1, &pbrSSBO)
-	gl.NamedBufferStorage(pbrSSBO, int(unsafe.Sizeof(PbrMaterialData{})*uintptr(10*MAX_PRIMITIVE)),
+	gl.NamedBufferStorage(pbrSSBO, int(unsafe.Sizeof(PbrMaterialData{})*uintptr(maxInstances*MAX_PRIMITIVE)),
 		nil, gl.DYNAMIC_STORAGE_BIT|gl.MAP_WRITE_BIT)
-	UpdateGPUMem(uint64(unsafe.Sizeof(PbrMaterialData{}) * uintptr(10*MAX_PRIMITIVE)))
+	UpdateGPUMem(uint64(unsafe.Sizeof(PbrMaterialData{}) * uintptr(maxInstances*MAX_PRIMITIVE)))
 
 	err := CheckError()
 	if err != nil {
@@ -283,7 +283,7 @@ func (v *VertexCache) AddPbrMaterialData(data ...PbrMaterialData) (uint32, error
 	bytes := unsafe.Slice((*byte)(unsafe.Pointer(reflect.ValueOf(data).Index(0).UnsafeAddr())),
 		len(data)*int(unsafe.Sizeof(PbrMaterialData{})))
 	gl.NamedBufferSubData(v.PBRMaterialSSBO,
-		int(v.NumOfPbrMaterials)*int(unsafe.Sizeof(PbrMaterialData{}))*MAX_PRIMITIVE,
+		int(v.NumOfPbrMaterials)*int(unsafe.Sizeof(PbrMaterialData{})),
 		len(data)*int(unsafe.Sizeof(PbrMaterialData{})),
 		gl.Ptr(bytes))
 	baseIndex := uint32(v.NumOfPbrMaterials)
@@ -467,16 +467,22 @@ func (v *VertexCache) BindTextures() {
 	if len(v.Textures) == 0 {
 		return
 	}
-	for i, t := range v.Textures {
-		v.Samplers = append(v.Samplers, int32(i))
-		gl.BindTextureUnit(uint32(i), t)
+	if TEXTURE_UNITS_LOCATION != -1 {
+		for i, t := range v.Textures {
+			v.Samplers = append(v.Samplers, int32(i))
+			gl.BindTextureUnit(uint32(i), t)
+			err := CheckError()
+			if err != nil {
+				panic(err)
+			}
+		}
+		gl.Uniform1iv(TEXTURE_UNITS_LOCATION, int32(len(v.Samplers)), &v.Samplers[0])
 	}
-	gl.Uniform1iv(TEXTURE_UNITS_LOCATION, int32(len(v.Samplers)), &v.Samplers[0])
 }
 
-func (v *VertexCache) DrawCache() {
+func (v *VertexCache) DrawCache() error {
 	if v.IsEmpty() {
-		return
+		return nil
 	}
 	if v.NumDrawCommands != 0 {
 		//how to handle framebuffer operations ??? in pipelines
@@ -507,6 +513,7 @@ func (v *VertexCache) DrawCache() {
 		v.ShadowMap = 0
 		v.EnviromentMap = 0
 	}
+	return CheckError()
 }
 
 func (v *VertexCache) Reset() {

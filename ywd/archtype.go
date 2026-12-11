@@ -348,6 +348,40 @@ func (w *World) Gather(entity EntityId, cids ...ComponentId) map[ComponentId]Com
 	return comps
 }
 
+func (w *World) MakeCopy(entity EntityId) EntityId {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	record := w.entities[entity]
+	if record == nil {
+		return NullEntity
+	}
+	i := EntityId(GenerateRandomId())
+	currentComps := w.gatherComponents(record)
+	ids := make([]ComponentId, 0, len(currentComps))
+	for id, c := range currentComps {
+		currentComps[id] = DeepCopy(c)
+		ids = append(ids, id)
+		if id == InstanceOfComponent {
+			//this is an instance of an object
+			ie := c.(EntityId)
+			r := w.entities[ie]
+			if r != nil {
+				store := reflect.ValueOf(r.archetype.storageBuffer[InstanceComponent]).Elem()
+				slc := store.Field(0)
+				s := slc.Index(r.row).Interface().([]EntityId)
+				s = append(s, i)
+				slc.Index(r.row).Set(reflect.ValueOf(s))
+			}
+		}
+	}
+
+	arch := w.getOrCreateArchetype(newArchetypeKey(ids))
+	row := arch.addEntity(i, currentComps)
+	w.entities[i] = &entityRecord{archetype: arch, row: row}
+	return i
+}
+
 func (w *World) RemoveComponent(entity EntityId, cid ComponentId) {
 	w.mu.Lock()
 	defer w.mu.Unlock()

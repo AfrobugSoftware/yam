@@ -5,8 +5,6 @@ import "yam/y3d"
 type InertiaTensor struct {
 	Local y3d.Mat3
 	World y3d.Mat3
-
-	inverse y3d.Mat3
 }
 
 func (it *InertiaTensor) InverseTransform(v y3d.Vec3) y3d.Vec3 {

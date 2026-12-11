@@ -341,7 +341,10 @@ func (vm *VertexCacheManager) ForceRender(vertexType string) error {
 func (vm *VertexCacheManager) ForceRenderAll() error {
 	for _, vc := range vm.Caches {
 		for _, c := range vc {
-			c.DrawCache()
+			err := c.DrawCache()
+			if err != nil {
+				return err
+			}
 		}
 	}
 	return nil

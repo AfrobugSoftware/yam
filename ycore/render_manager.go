@@ -36,7 +36,6 @@ const (
 	PRIMITIVE_ID_BINDING     = 11
 )
 
-const TEXTURE_UNITS_LOCATION = 5
 const SHADOWMAP_UNIT_BINING = 15
 const ENVIROMENTMAP_UNIT_BINDING = 16
 
@@ -87,6 +86,11 @@ type Renderable struct {
 	VertexType    string
 	I, V, P       *bytes.Buffer //hold the data in mem??
 }
+
+// locations
+var (
+	TEXTURE_UNITS_LOCATION int32 = -1
+)
 
 type RenderManager struct {
 	Context           sdl.GLContext
@@ -722,10 +726,12 @@ func (r *RenderManager) ShadowPhase() {
 		ywd.RenderableComponent,
 		ywd.BoundingVolumeComponent)
 	r.RenderEntities(true, entities)
+
 	err := r.VertextManager.ForceRenderAll()
 	if err != nil {
 		log.Println(err)
 	}
+
 	//gl.Disable(gl.CULL_FACE)
 	r.RenderParams.shadowMatrix = r.ViewProj
 	//fmt.Println(r.RenderParams.shadowMatrix)
@@ -788,7 +794,7 @@ func (r *RenderManager) EntitiesRenderPhase() {
 	r.RenderGrid()
 
 	gl.UseProgram(r.ActiveProgram)
-	gl.BindTextureUnit(0, r.shadowMap)
+	TEXTURE_UNITS_LOCATION = gl.GetUniformLocation(r.ActiveProgram, gl.Str("textures"+"\x00"))
 	gl.Enable(gl.DEPTH_TEST)
 	gl.DepthFunc(gl.LESS)
 	gl.Enable(gl.CULL_FACE)
@@ -798,6 +804,7 @@ func (r *RenderManager) EntitiesRenderPhase() {
 	gl.Enable(gl.FRAMEBUFFER_SRGB)
 	r.Render()
 	gl.Disable(gl.FRAMEBUFFER_SRGB)
+	TEXTURE_UNITS_LOCATION = -1
 }
 
 func (r *RenderManager) Draw() {
@@ -815,6 +822,7 @@ func (r *RenderManager) Draw() {
 }
 
 func (r *RenderManager) PickPhase() {
+
 	gl.BindFramebuffer(gl.DRAW_FRAMEBUFFER, r.pickBuffer)
 	r.SetStage(MODE_3D_PERSPECTIVE, DEFAULT_STAGE)
 	r.LoadRenderParameters(r.GetCameraPosition(DEFAULT_STAGE))
@@ -823,18 +831,21 @@ func (r *RenderManager) PickPhase() {
 	zero := [4]uint32{}
 	gl.ClearBufferuiv(gl.COLOR, 0, &zero[0])
 	gl.Clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT)
-
 	gl.UseProgram(r.pickProgram)
 	gl.Enable(gl.DEPTH_TEST)
 	gl.DepthFunc(gl.LESS)
 	gl.Disable(gl.CULL_FACE)
 	gl.Disable(gl.BLEND)
 	//gl.CullFace(gl.FRONT)
+	err := CheckError()
+	if err != nil {
+		panic(err)
+	}
 	entities := r.World.Query(
 		ywd.RenderableComponent,
 		ywd.BoundingVolumeComponent)
 	r.RenderEntities(true, entities)
-	err := r.VertextManager.ForceRenderAll()
+	err = r.VertextManager.ForceRenderAll()
 	if err != nil {
 		log.Println(err)
 	}
@@ -1263,11 +1274,26 @@ func (r *RenderManager) RenderEntities(cull bool, entities []ywd.EntityId) {
 				mats = append(mats, r.World.GetComponent(ie, ywd.TransformComponent).(y3d.Transform).World)
 				tags = append(tags, uint32(ie))
 			}
+			if len(mats) == 0 {
+				continue
+			}
 			renderable.DrawCmd.InstanceCount = uint32(len(mats))
-			v.AddInstances(&renderable.DrawCmd)
-			v.AddRenderState(int(renderable.DrawCmd.BaseInstance), rs...)
-			v.AddMatrix(int(renderable.DrawCmd.BaseInstance), mats...)
-			v.AddTag(int(renderable.DrawCmd.BaseInstance), tags...)
+			err := v.AddInstances(&renderable.DrawCmd)
+			if err != nil {
+				panic(err)
+			}
+			err = v.AddRenderState(int(renderable.DrawCmd.BaseInstance), rs...)
+			if err != nil {
+				panic(err)
+			}
+			err = v.AddMatrix(int(renderable.DrawCmd.BaseInstance), mats...)
+			if err != nil {
+				panic(err)
+			}
+			err = v.AddTag(int(renderable.DrawCmd.BaseInstance), tags...)
+			if err != nil {
+				panic(err)
+			}
 			rs = rs[:0]
 			mats = mats[:0]
 			tags = tags[:0]
@@ -1277,8 +1303,14 @@ func (r *RenderManager) RenderEntities(cull bool, entities []ywd.EntityId) {
 				continue
 			}
 			transform := r.World.GetComponent(e, ywd.TransformComponent).(y3d.Transform)
-			v.AddInstances(&renderable.DrawCmd)
-			v.AddMatrix(int(renderable.DrawCmd.BaseInstance), transform.World) //this needs to be world
+			err := v.AddInstances(&renderable.DrawCmd)
+			if err != nil {
+				panic(err)
+			}
+			err = v.AddMatrix(int(renderable.DrawCmd.BaseInstance), transform.World) //this needs to be world
+			if err != nil {
+				panic(err)
+			}
 			if r.World.HasComponent(e, ywd.SkeletonComponent) {
 				s := r.World.GetComponent(e, ywd.SkeletonComponent).(*Skeleton)
 				idx, err := v.AddSkeleton(s)
@@ -1319,7 +1351,10 @@ func (r *RenderManager) RenderEntities(cull bool, entities []ywd.EntityId) {
 						}
 						nrs.BasePbrMatIdx = uint32(indx)
 					}
-					v.AddRenderState(int(renderable.DrawCmd.BaseInstance), nrs)
+					err = v.AddRenderState(int(renderable.DrawCmd.BaseInstance), nrs)
+					if err != nil {
+						panic(err)
+					}
 				}
 			} else {
 				if r.World.HasComponent(e, ywd.PbrMaterialDataComponent) {
@@ -1330,11 +1365,19 @@ func (r *RenderManager) RenderEntities(cull bool, entities []ywd.EntityId) {
 					}
 					renderable.RenderParams.BasePbrMatIdx = uint32(indx)
 				}
-				v.AddRenderState(int(renderable.DrawCmd.BaseInstance), renderable.RenderParams)
+				err = v.AddRenderState(int(renderable.DrawCmd.BaseInstance), renderable.RenderParams)
+				if err != nil {
+					panic(err)
+				}
 			}
-			v.AddTag(int(renderable.DrawCmd.BaseInstance), uint32(e))
-
+			err = v.AddTag(int(renderable.DrawCmd.BaseInstance), uint32(e))
+			if err != nil {
+				panic(err)
+			}
 		}
-		v.AddDrawCommand(renderable.DrawCmd)
+		err = v.AddDrawCommand(renderable.DrawCmd)
+		if err != nil {
+			panic(err)
+		}
 	}
 }

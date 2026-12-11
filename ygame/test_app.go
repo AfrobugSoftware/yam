@@ -240,6 +240,7 @@ func (t *TestApplication) Update(deltaTime float64) {
 	t.EditorFrame()
 	t.UpdatePickedEntity()
 	t.Scale(float32(deltaTime))
+	t.Duplicate()
 	t.AddBox()
 	t.AddSphere()
 	t.ShotBullet()
@@ -492,6 +493,16 @@ func (t *TestApplication) ShotBullet() {
 		})
 		w.AddComponent(ie1, ywd.ForceComponent, y3d.Vec3{})
 		w.AddComponent(ie1, ywd.TorqueComponent, y3d.Vec3{})
+	}
+}
+
+func (t *TestApplication) Duplicate() {
+	im := t.engine.InputManager
+	w := t.engine.Level.World
+	if t.pickedEntity != ywd.NullEntity {
+		if im.GetKeyState(sdl.SCANCODE_N) == ycore.BUTTON_PRESSED {
+			w.MakeCopy(t.pickedEntity)
+		}
 	}
 }
 
