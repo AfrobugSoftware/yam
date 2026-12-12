@@ -61,6 +61,8 @@ const (
 	InertiaTensorComponent
 	TorqueComponent
 	RootComponent
+	SleepStateComponent
+	LastFrameAccelerationComponent
 )
 
 func GenerateRandomId() int {

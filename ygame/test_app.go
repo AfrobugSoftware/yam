@@ -60,6 +60,12 @@ func (t *TestApplication) Startup(e *Engine) {
 	if err != nil {
 		panic(err)
 	}
+	err = ycore.LoadGLTF("assets/gltf/human.glb",
+		t.engine.RenderManager,
+		t.engine.Level.World)
+	if err != nil {
+		panic(err)
+	}
 	// err = ycore.LoadGLTF("assets/gltf/Fox.glb",
 	// 	t.engine.RenderManager,
 	// 	t.engine.Level.World)
@@ -402,6 +408,7 @@ func (t *TestApplication) CreateGroundPlane() {
 	w.AddComponent(ie1, ywd.VelocityComponent, y3d.Vec3{})
 	w.AddComponent(ie1, ywd.InverseMassComponent, float32(0.0))
 	w.AddComponent(ie1, ywd.AccelerationComponent, y3d.Vec3{})
+	w.AddComponent(ie1, ywd.LastFrameAccelerationComponent, y3d.Vec3{})
 	w.AddComponent(ie1, ywd.ColliderComponent, yphy.Plane{
 		Body:  ie1,
 		Local: y3d.PlaneFromPointNormal(y3d.ZEROV3, y3d.UNIT_Y),
@@ -424,12 +431,14 @@ func (t *TestApplication) AddBox() {
 		w.AddComponent(ie1, ywd.VelocityComponent, y3d.Vec3{})
 		w.AddComponent(ie1, ywd.InverseMassComponent, float32(1.0/2.0))
 		w.AddComponent(ie1, ywd.MoveComponent, &ycore.Move{})
+		w.AddComponent(ie1, ywd.TorqueComponent, y3d.Vec3{})
 		w.AddComponent(ie1, ywd.AccelerationComponent, y3d.Vec3{
 			X: 0.0,
 			Y: -1.0,
 			Z: 0.0,
 		})
 		w.AddComponent(ie1, ywd.ForceComponent, y3d.Vec3{})
+		w.AddComponent(ie1, ywd.LastFrameAccelerationComponent, y3d.Vec3{})
 	}
 }
 
@@ -451,7 +460,7 @@ func (t *TestApplication) AddSphere() {
 		w.AddComponent(ie1, ywd.InertiaTensorComponent, yphy.NewInertiaTensor(yphy.SphereTensor(
 			float32(1.0/2.0), c.Local.R,
 		)))
-		w.AddComponent(ie1, ywd.VelocityComponent, y3d.Smul(o.D, 15))
+		w.AddComponent(ie1, ywd.VelocityComponent, y3d.Smul(o.D, 1))
 		w.AddComponent(ie1, ywd.AngularVelocityComponent, y3d.ZEROV3)
 		w.AddComponent(ie1, ywd.InverseMassComponent, float32(1.0/2.0))
 		w.AddComponent(ie1, ywd.MoveComponent, &ycore.Move{})
@@ -462,6 +471,7 @@ func (t *TestApplication) AddSphere() {
 		})
 		w.AddComponent(ie1, ywd.ForceComponent, y3d.Vec3{})
 		w.AddComponent(ie1, ywd.TorqueComponent, y3d.Vec3{})
+		w.AddComponent(ie1, ywd.LastFrameAccelerationComponent, y3d.Vec3{})
 	}
 }
 
@@ -493,6 +503,7 @@ func (t *TestApplication) ShotBullet() {
 		})
 		w.AddComponent(ie1, ywd.ForceComponent, y3d.Vec3{})
 		w.AddComponent(ie1, ywd.TorqueComponent, y3d.Vec3{})
+		w.AddComponent(ie1, ywd.LastFrameAccelerationComponent, y3d.Vec3{})
 	}
 }
 

@@ -115,7 +115,17 @@ func loadTexture(doc *gltf.Document, texIndx int, skinManager *TextureManager) (
 	if t == nil {
 		return 0, errors.New("no texture in doc")
 	}
-	sampler := doc.Samplers[*t.Sampler]
+	var sampler *gltf.Sampler
+	if t.Sampler == nil {
+		sampler = &gltf.Sampler{
+			MagFilter: gltf.MagLinear,
+			MinFilter: gltf.MinLinear,
+			WrapS:     gltf.WrapClampToEdge,
+			WrapT:     gltf.WrapClampToEdge,
+		}
+	} else {
+		sampler = doc.Samplers[*t.Sampler]
+	}
 	img := doc.Images[*t.Source]
 	if img.URI != "" {
 		return skinManager.AddTexture(img.URI, int32(sampler.MinFilter),

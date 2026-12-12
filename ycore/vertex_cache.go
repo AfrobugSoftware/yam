@@ -253,6 +253,28 @@ func (v *VertexCache) Add(command *DrawCommand,
 	if dataV == nil || dataI == nil {
 		return errors.New("cannot load empty vertex or index buffer")
 	}
+	if dataV.Len()+int(v.Stride*v.NumVertics) >= int(v.Stride)*int(v.MaxVertices) {
+		var size int32
+		gl.GetNamedBufferParameteriv(v.VertexVbo, gl.BUFFER_SIZE, &size)
+		newSize := size * 2
+		var s uint32
+		gl.CreateBuffers(1, &s)
+		gl.NamedBufferStorage(s, int(newSize), nil, gl.DYNAMIC_STORAGE_BIT|gl.MAP_WRITE_BIT)
+		gl.NamedCopyBufferSubDataEXT(v.VertexVbo, s, 0, 0, int(size))
+		gl.DeleteBuffers(1, &v.VertexVbo)
+		v.VertexVbo = s
+	}
+	if dataI.Len()+int(4*v.NumIndices) > int(4*v.MaxIndices) {
+		var size int32
+		gl.GetNamedBufferParameteriv(v.IndexVbo, gl.BUFFER_SIZE, &size)
+		newSize := size * 2
+		var s uint32
+		gl.CreateBuffers(1, &s)
+		gl.NamedBufferStorage(s, int(newSize), nil, gl.DYNAMIC_STORAGE_BIT|gl.MAP_WRITE_BIT)
+		gl.NamedCopyBufferSubDataEXT(v.IndexVbo, s, 0, 0, int(size))
+		gl.DeleteBuffers(1, &v.IndexVbo)
+		v.IndexVbo = s
+	}
 	gl.NamedBufferSubData(v.VertexVbo,
 		int(v.Stride*v.NumVertics),
 		dataV.Len(),
@@ -489,6 +511,7 @@ func (v *VertexCache) DrawCache() error {
 	}
 	if v.NumDrawCommands != 0 {
 		//how to handle framebuffer operations ??? in pipelines
+		//does this skipping matter, if we are rendering the buffers in turn ?
 		var lastVAO int32
 		gl.GetIntegerv(gl.VERTEX_ARRAY_BINDING, &lastVAO)
 		if v.Vao != uint32(lastVAO) {
@@ -499,8 +522,8 @@ func (v *VertexCache) DrawCache() error {
 			gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, RENDER_FLAG_BINDING, v.RenderStateSSBO)
 			gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, TAG_BUFFER_BINDING, v.TagSSBO)
 			gl.BindBufferBase(gl.SHADER_STORAGE_BUFFER, PBR_MATERIAL_BINDING, v.PBRMaterialSSBO)
+			gl.BindBuffer(gl.DRAW_INDIRECT_BUFFER, v.DrawCommandBo)
 		}
-		gl.BindBuffer(gl.DRAW_INDIRECT_BUFFER, v.DrawCommandBo)
 		switch v.DrawMode {
 		case gl.TRIANGLES, gl.LINES, gl.LINE_STRIP:
 			gl.MultiDrawElementsIndirect(v.DrawMode,

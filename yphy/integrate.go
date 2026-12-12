@@ -85,6 +85,7 @@ func IntegrateRigidBodies(w *ywd.World, dt float32) {
 			w.SetComponent(e, ywd.OrientationComponent, orientation)
 			w.SetComponent(e, ywd.VelocityComponent, velocity)
 			w.SetComponent(e, ywd.AngularVelocityComponent, angularVelocity)
+			w.SetComponent(e, ywd.LastFrameAccelerationComponent, retAcc)
 			w.SetComponent(e, ywd.ForceComponent, force)
 			w.SetComponent(e, ywd.TorqueComponent, torque)
 		})
