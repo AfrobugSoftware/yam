@@ -48,19 +48,19 @@ func (t *TestApplication) Startup(e *Engine) {
 	if err != nil {
 		panic(err)
 	}
-	err = ycore.LoadGLTF("assets/gltf/SheenChair.glb",
+	// err = ycore.LoadGLTF("assets/gltf/SheenChair.glb",
+	// 	t.engine.RenderManager,
+	// 	t.engine.Level.World)
+	// if err != nil {
+	// 	panic(err)
+	// }
+	err = ycore.LoadGLTF("assets/gltf/human.glb",
 		t.engine.RenderManager,
 		t.engine.Level.World)
 	if err != nil {
 		panic(err)
 	}
 	err = ycore.LoadGLTF("assets/gltf/DamagedHelmet.glb",
-		t.engine.RenderManager,
-		t.engine.Level.World)
-	if err != nil {
-		panic(err)
-	}
-	err = ycore.LoadGLTF("assets/gltf/human.glb",
 		t.engine.RenderManager,
 		t.engine.Level.World)
 	if err != nil {

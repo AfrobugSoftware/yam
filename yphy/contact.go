@@ -30,12 +30,6 @@ type Contact struct {
 	Basis                   y3d.Mat3
 }
 
-func (p *Contact) SetContactNormal(a, b ywd.EntityId) {
-	posA := p.World.GetComponent(a, ywd.PositionComponent).(y3d.Vec3)
-	posb := p.World.GetComponent(b, ywd.PositionComponent).(y3d.Vec3)
-	p.Normal = y3d.Normalize(y3d.Sub(posA, posb))
-}
-
 func (p *Contact) GetContactVelocity(c ContactT, dt float32) y3d.Vec3 {
 	var e ywd.EntityId
 	switch c {
@@ -50,7 +44,7 @@ func (p *Contact) GetContactVelocity(c ContactT, dt float32) y3d.Vec3 {
 	relPos := p.RelativePosition[c]
 	velocity := p.World.GetComponent(e, ywd.VelocityComponent).(y3d.Vec3)
 	rotation := y3d.Cross(p.World.GetComponent(e, ywd.AngularVelocityComponent).(y3d.Vec3), relPos)
-	accleratedVelocity := y3d.Smul(p.World.GetComponent(p.A, ywd.LastFrameAccelerationComponent).(y3d.Vec3), dt)
+	accleratedVelocity := y3d.Smul(p.World.GetComponent(e, ywd.LastFrameAccelerationComponent).(y3d.Vec3), dt)
 	accleratedVelocity = p.Basis.MulVec3(accleratedVelocity) //why is transfromed from contact space
 	closingVelocity := y3d.Add(velocity, rotation, accleratedVelocity)
 	return p.Basis.TransformTranspose(closingVelocity)

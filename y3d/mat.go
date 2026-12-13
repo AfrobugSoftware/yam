@@ -464,3 +464,11 @@ func (m Mat4) GetMaxScale() float32 {
 	mx := max(sx, sy, sz)
 	return mx //float32(math.Sqrt(float64(mx)))
 }
+
+func CreateSkewSymetricMat3(v Vec3) Mat3 {
+	return Mat3{
+		0, v.Z, -v.Y,
+		-v.Z, 0, v.X,
+		v.Y, -v.X, 0,
+	}
+}

@@ -247,6 +247,41 @@ func (v *VertexCache) AddPolygon(indices []uint32,
 	v.NumIndices += int32(len(indices))
 	return CheckError()
 }
+func (v *VertexCache) GrowVextexBuffer() {
+	var size int32
+	gl.GetNamedBufferParameteriv(v.VertexVbo, gl.BUFFER_SIZE, &size)
+	newSize := size * 2
+	var s uint32
+	gl.CreateBuffers(1, &s)
+	gl.NamedBufferStorage(s, int(newSize), nil, gl.DYNAMIC_STORAGE_BIT|gl.MAP_WRITE_BIT)
+	gl.NamedCopyBufferSubDataEXT(v.VertexVbo, s, 0, 0, int(size))
+	gl.VertexArrayVertexBuffer(v.Vao, VERTEX_ATTRIBUTE_BINDING, s, 0, v.Stride)
+	gl.DeleteBuffers(1, &v.VertexVbo)
+	v.VertexVbo = s
+	v.MaxVertices = v.MaxVertices * 2
+	err := CheckError()
+	if err != nil {
+		panic(err)
+	}
+}
+
+func (v *VertexCache) GrowIndexBuffer() {
+	var size int32
+	gl.GetNamedBufferParameteriv(v.IndexVbo, gl.BUFFER_SIZE, &size)
+	newSize := size * 2
+	var s uint32
+	gl.CreateBuffers(1, &s)
+	gl.NamedBufferStorage(s, int(newSize), nil, gl.DYNAMIC_STORAGE_BIT|gl.MAP_WRITE_BIT)
+	gl.NamedCopyBufferSubDataEXT(v.IndexVbo, s, 0, 0, int(size))
+	gl.VertexArrayElementBuffer(v.Vao, s)
+	gl.DeleteBuffers(1, &v.IndexVbo)
+	v.IndexVbo = s
+	v.MaxIndices = v.MaxIndices * 2
+	err := CheckError()
+	if err != nil {
+		panic(err)
+	}
+}
 
 func (v *VertexCache) Add(command *DrawCommand,
 	dataV, dataI, dataP *bytes.Buffer) error {
@@ -254,26 +289,10 @@ func (v *VertexCache) Add(command *DrawCommand,
 		return errors.New("cannot load empty vertex or index buffer")
 	}
 	if dataV.Len()+int(v.Stride*v.NumVertics) >= int(v.Stride)*int(v.MaxVertices) {
-		var size int32
-		gl.GetNamedBufferParameteriv(v.VertexVbo, gl.BUFFER_SIZE, &size)
-		newSize := size * 2
-		var s uint32
-		gl.CreateBuffers(1, &s)
-		gl.NamedBufferStorage(s, int(newSize), nil, gl.DYNAMIC_STORAGE_BIT|gl.MAP_WRITE_BIT)
-		gl.NamedCopyBufferSubDataEXT(v.VertexVbo, s, 0, 0, int(size))
-		gl.DeleteBuffers(1, &v.VertexVbo)
-		v.VertexVbo = s
+		v.GrowVextexBuffer()
 	}
 	if dataI.Len()+int(4*v.NumIndices) > int(4*v.MaxIndices) {
-		var size int32
-		gl.GetNamedBufferParameteriv(v.IndexVbo, gl.BUFFER_SIZE, &size)
-		newSize := size * 2
-		var s uint32
-		gl.CreateBuffers(1, &s)
-		gl.NamedBufferStorage(s, int(newSize), nil, gl.DYNAMIC_STORAGE_BIT|gl.MAP_WRITE_BIT)
-		gl.NamedCopyBufferSubDataEXT(v.IndexVbo, s, 0, 0, int(size))
-		gl.DeleteBuffers(1, &v.IndexVbo)
-		v.IndexVbo = s
+		v.GrowIndexBuffer()
 	}
 	gl.NamedBufferSubData(v.VertexVbo,
 		int(v.Stride*v.NumVertics),
