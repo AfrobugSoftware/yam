@@ -227,25 +227,30 @@ func (p *Contact) DoPositionChange(ABody, BBody map[ywd.ComponentId]ywd.Componen
 	linearChange[CONTACT_A] = y3d.Smul(p.Normal, linearMove[CONTACT_A])
 	w.SetComponent(p.A, ywd.PositionComponent, y3d.Add(ABody[ywd.PositionComponent].(y3d.Vec3),
 		linearChange[CONTACT_A]))
-
-	impulsiveTorque := y3d.Cross(p.RelativePosition[CONTACT_A], p.Normal)
-	impulsePerMove := ATensorWorld.MulVec3(impulsiveTorque)
-	angularChange[CONTACT_A] = y3d.Smul(impulsePerMove, angularMove[CONTACT_A]/angularInertia[CONTACT_A])
+	if angularMove[CONTACT_A] != 0 {
+		impulsiveTorque := y3d.Cross(p.RelativePosition[CONTACT_A], p.Normal)
+		impulsePerMove := ATensorWorld.MulVec3(impulsiveTorque)
+		angularChange[CONTACT_A] = y3d.Smul(impulsePerMove, angularMove[CONTACT_A]/angularInertia[CONTACT_A])
+	}
 	orientation := ABody[ywd.OrientationComponent].(y3d.Quaternion)
 	orientation = orientation.AddScale(angularChange[CONTACT_A], 1.0)
+	orientation = orientation.Unit()
 	w.SetComponent(p.A, ywd.OrientationComponent, orientation)
 
 	if BBody != nil {
 		BTensor := BBody[ywd.InertiaTensorComponent].(InertiaTensor)
 		BTensorWorld := BTensor.GetInertialTensorWorld()
-		linearChange[CONTACT_B] = y3d.Smul(p.Normal, -linearMove[CONTACT_B])
+		linearChange[CONTACT_B] = y3d.Smul(p.Normal, linearMove[CONTACT_B])
 		w.SetComponent(p.B, ywd.PositionComponent,
 			y3d.Add(BBody[ywd.PositionComponent].(y3d.Vec3), linearChange[CONTACT_B]))
-		impulsiveTorque := y3d.Cross(p.RelativePosition[CONTACT_B], p.Normal) // shouldnt this normal be in the opposite direction ?
-		impulsePerMove := BTensorWorld.MulVec3(impulsiveTorque)
-		angularChange[CONTACT_B] = y3d.Smul(impulsePerMove, angularMove[CONTACT_B]/angularInertia[CONTACT_B])
+		if angularMove[CONTACT_B] != 0 {
+			impulsiveTorque := y3d.Cross(p.RelativePosition[CONTACT_B], p.Normal) // shouldnt this normal be in the opposite direction ?
+			impulsePerMove := BTensorWorld.MulVec3(impulsiveTorque)
+			angularChange[CONTACT_B] = y3d.Smul(impulsePerMove, angularMove[CONTACT_B]/angularInertia[CONTACT_B])
+		}
 		orientation := ABody[ywd.OrientationComponent].(y3d.Quaternion)
 		orientation = orientation.AddScale(angularChange[CONTACT_B], 1.0)
+		orientation = orientation.Unit()
 		w.SetComponent(p.A, ywd.OrientationComponent, orientation)
 	}
 	return

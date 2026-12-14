@@ -65,10 +65,11 @@ func IntegrateRigidBodies(w *ywd.World, dt float32) {
 			force := w.GetComponent(e, ywd.ForceComponent).(y3d.Vec3)
 			accleration := w.GetComponent(e, ywd.AccelerationComponent).(y3d.Vec3)
 
+			tensor := inertiaTensor.GetInertialTensorWorld()
+			angularAcceleration := tensor.MulVec3(torque)
+
 			retAcc := accleration
 			retAcc = retAcc.AddScale(force, inverseMass)
-			angularAcceleration := inertiaTensor.InverseTransform(torque)
-
 			velocity = velocity.AddScale(retAcc, dt)
 			velocity = y3d.Smul(velocity, float32(math.Pow(float64(0.99), float64(dt))))
 

@@ -460,14 +460,14 @@ func (t *TestApplication) AddSphere() {
 		ycore.AddEntityAsInstance(w, t.sphereEnt, ie1)
 		c := t.sphereColider
 		c.Body = ie1
-		w.AddComponent(ie1, ywd.PositionComponent, o.O)
+		w.AddComponent(ie1, ywd.PositionComponent, o.O.AddScale(o.D, 5))
 		w.AddComponent(ie1, ywd.ColliderComponent, c)
 		w.AddComponent(ie1, ywd.OrientationComponent, y3d.IdenQuat())
 		w.AddComponent(ie1, ywd.ScaleComponent, y3d.Vec3{X: 0.25, Y: 0.25, Z: 0.25})
 		w.AddComponent(ie1, ywd.InertiaTensorComponent, yphy.NewInertiaTensor(yphy.SphereTensor(
 			float32(1.0/2.0), c.Local.R,
 		)))
-		w.AddComponent(ie1, ywd.VelocityComponent, y3d.Smul(o.D, 2))
+		w.AddComponent(ie1, ywd.VelocityComponent, y3d.Vec3{})
 		w.AddComponent(ie1, ywd.AngularVelocityComponent, y3d.ZEROV3)
 		w.AddComponent(ie1, ywd.InverseMassComponent, float32(1.0/2.0))
 		w.AddComponent(ie1, ywd.MoveComponent, &ycore.Move{})
@@ -479,6 +479,7 @@ func (t *TestApplication) AddSphere() {
 		w.AddComponent(ie1, ywd.ForceComponent, y3d.Vec3{})
 		w.AddComponent(ie1, ywd.TorqueComponent, y3d.Vec3{})
 		w.AddComponent(ie1, ywd.LastFrameAccelerationComponent, y3d.Vec3{})
+		//yphy.AddForceAtPoint(w, ie1, y3d.Vec3{X: 2, Y: 2, Z: 2}, y3d.Vec3{})
 	}
 }
 
