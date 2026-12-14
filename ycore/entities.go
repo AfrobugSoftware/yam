@@ -82,3 +82,21 @@ func AddEntityTransformData(
 	transform y3d.Transform) {
 	world.AddComponent(ent, ywd.TransformComponent, transform)
 }
+
+func AddRigidBody(w *ywd.World, e ywd.EntityId,
+	c yphy.Collider,
+	velocity y3d.Vec3,
+	angularVelocity y3d.Vec3,
+	mass float32,
+	inertiaTensor y3d.Mat3,
+) {
+	w.AddComponent(e, ywd.ColliderComponent, c)
+	w.AddComponent(e, ywd.ForceComponent, y3d.Vec3{})
+	w.AddComponent(e, ywd.TorqueComponent, y3d.Vec3{})
+	w.AddComponent(e, ywd.LastFrameAccelerationComponent, y3d.Vec3{})
+	w.AddComponent(e, ywd.VelocityComponent, velocity)
+	w.AddComponent(e, ywd.AngularVelocityComponent, angularVelocity)
+	w.AddComponent(e, ywd.InverseMassComponent, float32(1.0/mass))
+	w.AddComponent(e, ywd.AccelerationComponent, w.Gravity)
+	w.AddComponent(e, ywd.InertiaTensorComponent, yphy.NewInertiaTensor(inertiaTensor))
+}

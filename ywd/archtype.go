@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"slices"
 	"sync"
+	"yam/y3d"
 )
 
 const (
@@ -231,12 +232,18 @@ type World struct {
 	archetypes         map[string]*Archetype
 	SceneRootHierarchy Hierarchy
 	SceneRoot          EntityId
+	Gravity            y3d.Vec3
 }
 
 func NewWorld() *World {
 	w := &World{
 		entities:   make(map[EntityId]*entityRecord),
 		archetypes: make(map[string]*Archetype),
+		Gravity: y3d.Vec3{
+			X: 0.0,
+			Y: -1.0,
+			Z: 0.0,
+		},
 	}
 	return w
 }

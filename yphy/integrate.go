@@ -50,6 +50,7 @@ func IntegrateRigidBodies(w *ywd.World, dt float32) {
 		ywd.AngularVelocityComponent,
 		ywd.TorqueComponent,
 		ywd.InertiaTensorComponent,
+		ywd.LastFrameAccelerationComponent,
 	)
 	var wg sync.WaitGroup
 	for _, e := range entites {

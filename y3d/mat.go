@@ -88,7 +88,7 @@ func (a Mat3) Mul(b Mat3) Mat3 {
 			for k := range 3 {
 				sum += a[k*3+row] * b[col*3+k]
 			}
-			out[col*4+row] = sum
+			out[col*3+row] = sum
 		}
 	}
 	return out
@@ -255,8 +255,9 @@ func (m1 *Mat4) Transpose() {
 	m1[1], m1[2], m1[3], m1[4], m1[6], m1[7], m1[8], m1[9], m1[11], m1[12], m1[13], m1[14] = m1[4], m1[8], m1[12], m1[1], m1[9], m1[13], m1[2], m1[6], m1[14], m1[3], m1[7], m1[11]
 }
 
-func (m *Mat3) Transpose() {
+func (m Mat3) Transpose() Mat3 {
 	m[1], m[2], m[3], m[5], m[6], m[7] = m[3], m[6], m[1], m[7], m[2], m[5]
+	return m
 }
 
 func (m *Mat3) TransformTranspose(v Vec3) Vec3 {
@@ -470,5 +471,21 @@ func CreateSkewSymetricMat3(v Vec3) Mat3 {
 		0, v.Z, -v.Y,
 		-v.Z, 0, v.X,
 		v.Y, -v.X, 0,
+	}
+}
+
+func AddMat3(m ...Mat3) Mat3 {
+	ret := Mat3{}
+	for i := range m {
+		for j := range 9 {
+			ret[j] += m[i][j]
+		}
+	}
+	return ret
+}
+
+func (m *Mat3) Scale(s float32) {
+	for i := range 9 {
+		m[i] *= s
 	}
 }

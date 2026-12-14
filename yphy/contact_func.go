@@ -66,16 +66,15 @@ func GenerateContactPlaneSphere(cq *ContactQueue, t Plane, s Sphere) {
 }
 
 func GenerateContactSphereSphere(cq *ContactQueue, t Sphere, s Sphere) {
-	closestPoint := t.World.C
-	dist := y3d.Sub(closestPoint, s.World.C).LengthSq()
+	dist := y3d.Sub(t.World.C, s.World.C).LengthSq()
 	if dist > (s.World.R+t.World.R)*(s.World.R+t.World.R) {
 		return
 	}
 	contact := Contact{
 		World:                   cq.World,
-		Position:                y3d.Add(s.World.C, y3d.Smul(y3d.Sub(closestPoint, s.World.C), 0.5)),
-		Normal:                  y3d.Normalize(y3d.Sub(closestPoint, s.World.C)),
-		Penetration:             (s.World.R + t.World.R) - y3d.Distance(closestPoint, s.World.C),
+		Position:                y3d.Add(s.World.C, y3d.Smul(y3d.Sub(t.World.C, s.World.C), 0.5)),
+		Normal:                  y3d.Normalize(y3d.Sub(t.World.C, s.World.C)),
+		Penetration:             (s.World.R + t.World.R) - y3d.Distance(t.World.C, s.World.C),
 		A:                       t.Body,
 		B:                       s.Body,
 		CoefficentOfRestitution: cq.Restitution,

@@ -44,10 +44,14 @@ func (p *Contact) GetContactVelocity(c ContactT, dt float32) y3d.Vec3 {
 	relPos := p.RelativePosition[c]
 	velocity := p.World.GetComponent(e, ywd.VelocityComponent).(y3d.Vec3)
 	rotation := y3d.Cross(p.World.GetComponent(e, ywd.AngularVelocityComponent).(y3d.Vec3), relPos)
+	closingVelocity := y3d.Add(velocity, rotation)
+	closingVelocity = p.Basis.TransformTranspose(closingVelocity)
+
 	accleratedVelocity := y3d.Smul(p.World.GetComponent(e, ywd.LastFrameAccelerationComponent).(y3d.Vec3), dt)
-	accleratedVelocity = p.Basis.MulVec3(accleratedVelocity) //why is transfromed from contact space
-	closingVelocity := y3d.Add(velocity, rotation, accleratedVelocity)
-	return p.Basis.TransformTranspose(closingVelocity)
+	accleratedVelocity.X = 0
+	accleratedVelocity = p.Basis.TransformTranspose(accleratedVelocity)
+
+	return y3d.Add(closingVelocity, accleratedVelocity)
 }
 
 func (p *Contact) CalculateDesiredVelocityChange(dt float32) {
@@ -72,15 +76,17 @@ func (p *Contact) DoVelocityChange(ABody,
 	//calculate impluse per velocity change
 	var impulse y3d.Vec3
 	ATensor := ABody[ywd.InertiaTensorComponent].(InertiaTensor)
+	ATensorWorld := ATensor.GetInertialTensorWorld()
 	if p.Friction == 0 {
 		DeltaVelocity := y3d.Cross(p.RelativePosition[CONTACT_A], p.Normal)     //unit impulse
-		DeltaVelocity = ATensor.InverseTransform(DeltaVelocity)                 //rotation/angular velocity change per unit impulse
+		DeltaVelocity = ATensorWorld.MulVec3(DeltaVelocity)                     //rotation/angular velocity change per unit impulse
 		DeltaVelocity = y3d.Cross(DeltaVelocity, p.RelativePosition[CONTACT_A]) //linear velocity change per unit impulse caused by the rotation
 		dv := y3d.Dot(DeltaVelocity, p.Normal) + ABody[ywd.InverseMassComponent].(float32)
 		if BBody != nil {
 			BTensor := BBody[ywd.InertiaTensorComponent].(InertiaTensor)
+			BTensorWorld := BTensor.GetInertialTensorWorld()
 			DeltaVelocity = y3d.Cross(p.RelativePosition[CONTACT_B], p.Normal)
-			DeltaVelocity = BTensor.InverseTransform(DeltaVelocity)
+			DeltaVelocity = BTensorWorld.MulVec3(DeltaVelocity)
 			DeltaVelocity = y3d.Cross(DeltaVelocity, p.RelativePosition[CONTACT_B])
 			dv += y3d.Dot(DeltaVelocity, p.Normal) + BBody[ywd.InverseMassComponent].(float32)
 		}
@@ -88,10 +94,55 @@ func (p *Contact) DoVelocityChange(ABody,
 			X: p.DesiredVelovityChange / dv,
 		}
 		impulse = p.Basis.MulVec3(impulseContact)
+	} else {
+		inverseMass := ABody[ywd.InverseMassComponent].(float32)
+		impulseToTorque := y3d.CreateSkewSymetricMat3(p.RelativePosition[CONTACT_A])
+		deltaVelWorld := impulseToTorque
+		deltaVelWorld = deltaVelWorld.Mul(ATensorWorld)
+		deltaVelWorld = deltaVelWorld.Mul(impulseToTorque)
+		deltaVelWorld.Scale(-1)
+		if p.B != ywd.NullEntity {
+			BTensor := BBody[ywd.InertiaTensorComponent].(InertiaTensor)
+			BTensorWorld := BTensor.GetInertialTensorWorld()
+
+			impulseToTorque = y3d.CreateSkewSymetricMat3(p.RelativePosition[CONTACT_B])
+			deltaVelWorld2 := impulseToTorque
+			deltaVelWorld2 = deltaVelWorld2.Mul(BTensorWorld)
+			deltaVelWorld2 = deltaVelWorld2.Mul(impulseToTorque)
+			deltaVelWorld2.Scale(-1)
+
+			inverseMass += BBody[ywd.InverseMassComponent].(float32)
+			deltaVelWorld = y3d.AddMat3(deltaVelWorld, deltaVelWorld2)
+		}
+		deltaVelocity := p.Basis.Transpose()
+		deltaVelocity = deltaVelocity.Mul(deltaVelWorld)
+		deltaVelocity = deltaVelocity.Mul(p.Basis)
+		deltaVelocity[0] += inverseMass
+		deltaVelocity[4] += inverseMass
+		deltaVelocity[8] += inverseMass
+
+		impulseMatrix := deltaVelocity.Inverse()
+		velToKill := y3d.Vec3{
+			X: p.DesiredVelovityChange,
+			Y: -p.ContactVelocity.Y,
+			Z: -p.ContactVelocity.Z,
+		}
+		impulseContact := impulseMatrix.MulVec3(velToKill)
+		planerImpluse := float32(math.Sqrt(float64(impulseContact.Y*impulseContact.Y +
+			impulseContact.Z*impulseContact.Z)))
+		if planerImpluse > impulseContact.X*p.Friction {
+			impulseContact.Y /= planerImpluse
+			impulseContact.Z /= planerImpluse
+			impulseContact.X = deltaVelocity[0] + deltaVelocity[3]*p.Friction*impulseContact.Y + deltaVelocity[6]*p.Friction*impulseContact.Z
+			impulseContact.X = p.DesiredVelovityChange / impulseContact.X
+			impulseContact.Y = p.Friction * impulseContact.X
+			impulseContact.Z = p.Friction * impulseContact.X
+		}
+		impulse = p.Basis.MulVec3(impulseContact)
 	}
 
-	impulseTorque := y3d.Cross(p.RelativePosition[CONTACT_A], impulse)
-	rotation[CONTACT_A] = ATensor.InverseTransform(impulseTorque)
+	impulseTorque := y3d.Cross(p.RelativePosition[CONTACT_A], impulse) //get the torque
+	rotation[CONTACT_A] = ATensorWorld.MulVec3(impulseTorque)
 	velocity[CONTACT_A] = y3d.Smul(impulse, ABody[ywd.InverseMassComponent].(float32))
 
 	w.SetComponent(p.A, ywd.VelocityComponent,
@@ -101,10 +152,12 @@ func (p *Contact) DoVelocityChange(ABody,
 	if BBody != nil {
 		impulse = y3d.Smul(impulse, -1)
 		BTensor := BBody[ywd.InertiaTensorComponent].(InertiaTensor)
+		BTensorWorld := BTensor.GetInertialTensorWorld()
+
 		impulseTorque = y3d.Cross(p.RelativePosition[CONTACT_A], impulse)
 
 		velocity[CONTACT_B] = y3d.Smul(impulse, BBody[ywd.InverseMassComponent].(float32))
-		rotation[CONTACT_B] = BTensor.InverseTransform(impulseTorque)
+		rotation[CONTACT_B] = BTensorWorld.MulVec3(impulseTorque)
 
 		w.SetComponent(p.B, ywd.VelocityComponent,
 			y3d.Add(BBody[ywd.VelocityComponent].(y3d.Vec3), velocity[CONTACT_B]))
@@ -118,17 +171,20 @@ func (p *Contact) DoPositionChange(ABody, BBody map[ywd.ComponentId]ywd.Componen
 	w := p.World
 	var angularInertia, linearInertia, angularMove, linearMove [2]float32
 	ATensor := ABody[ywd.InertiaTensorComponent].(InertiaTensor)
-	angularInertiaWorld := y3d.Cross(p.RelativePosition[CONTACT_A], p.Normal)
-	angularInertiaWorld = ATensor.InverseTransform(angularInertiaWorld)
-	angularInertiaWorld = y3d.Cross(angularInertiaWorld, p.RelativePosition[CONTACT_A])
+	ATensorWorld := ATensor.GetInertialTensorWorld()
 
+	angularInertiaWorld := y3d.Cross(p.RelativePosition[CONTACT_A], p.Normal)
+	angularInertiaWorld = ATensorWorld.MulVec3(angularInertiaWorld)
+	angularInertiaWorld = y3d.Cross(angularInertiaWorld, p.RelativePosition[CONTACT_A])
 	angularInertia[CONTACT_A] = y3d.Dot(angularInertiaWorld, p.Normal)
+
 	linearInertia[CONTACT_A] = ABody[ywd.InverseMassComponent].(float32)
 	totalInteria := angularInertia[CONTACT_A] + linearInertia[CONTACT_A]
 	if BBody != nil {
 		BTensor := BBody[ywd.InertiaTensorComponent].(InertiaTensor)
+		BTensorWorld := BTensor.GetInertialTensorWorld()
 		angularInertiaWorld := y3d.Cross(p.RelativePosition[CONTACT_B], p.Normal)
-		angularInertiaWorld = BTensor.InverseTransform(angularInertiaWorld)
+		angularInertiaWorld = BTensorWorld.MulVec3(angularInertiaWorld)
 		angularInertiaWorld = y3d.Cross(angularInertiaWorld, p.RelativePosition[CONTACT_B])
 
 		angularInertia[CONTACT_B] = y3d.Dot(angularInertiaWorld, p.Normal)
@@ -173,7 +229,7 @@ func (p *Contact) DoPositionChange(ABody, BBody map[ywd.ComponentId]ywd.Componen
 		linearChange[CONTACT_A]))
 
 	impulsiveTorque := y3d.Cross(p.RelativePosition[CONTACT_A], p.Normal)
-	impulsePerMove := ATensor.InverseTransform(impulsiveTorque)
+	impulsePerMove := ATensorWorld.MulVec3(impulsiveTorque)
 	angularChange[CONTACT_A] = y3d.Smul(impulsePerMove, angularMove[CONTACT_A]/angularInertia[CONTACT_A])
 	orientation := ABody[ywd.OrientationComponent].(y3d.Quaternion)
 	orientation = orientation.AddScale(angularChange[CONTACT_A], 1.0)
@@ -181,11 +237,12 @@ func (p *Contact) DoPositionChange(ABody, BBody map[ywd.ComponentId]ywd.Componen
 
 	if BBody != nil {
 		BTensor := BBody[ywd.InertiaTensorComponent].(InertiaTensor)
+		BTensorWorld := BTensor.GetInertialTensorWorld()
 		linearChange[CONTACT_B] = y3d.Smul(p.Normal, -linearMove[CONTACT_B])
 		w.SetComponent(p.B, ywd.PositionComponent,
 			y3d.Add(BBody[ywd.PositionComponent].(y3d.Vec3), linearChange[CONTACT_B]))
 		impulsiveTorque := y3d.Cross(p.RelativePosition[CONTACT_B], p.Normal) // shouldnt this normal be in the opposite direction ?
-		impulsePerMove := BTensor.InverseTransform(impulsiveTorque)
+		impulsePerMove := BTensorWorld.MulVec3(impulsiveTorque)
 		angularChange[CONTACT_B] = y3d.Smul(impulsePerMove, angularMove[CONTACT_B]/angularInertia[CONTACT_B])
 		orientation := ABody[ywd.OrientationComponent].(y3d.Quaternion)
 		orientation = orientation.AddScale(angularChange[CONTACT_B], 1.0)
@@ -198,8 +255,10 @@ func (p *Contact) CalculateInternals(dt float32) {
 	p.CalcBasis()
 	p.RelativePosition[CONTACT_A] = p.GetRelativePoint(CONTACT_A)
 	p.RelativePosition[CONTACT_B] = p.GetRelativePoint(CONTACT_B)
-	p.ContactVelocity = y3d.Sub(p.GetContactVelocity(CONTACT_A, dt),
-		p.GetContactVelocity(CONTACT_B, dt))
+	p.ContactVelocity = p.GetContactVelocity(CONTACT_A, dt)
+	if p.B != ywd.NullEntity {
+		p.ContactVelocity = y3d.Sub(p.ContactVelocity, p.GetContactVelocity(CONTACT_B, dt))
+	}
 	p.CalculateDesiredVelocityChange(dt)
 }
 
@@ -337,6 +396,7 @@ func NewContactQueue(w *ywd.World) *ContactQueue {
 		World:       w,
 		contacts:    make([]Contact, 0),
 		Restitution: 0.5,
+		Friction:    0.05,
 	}
 }
 

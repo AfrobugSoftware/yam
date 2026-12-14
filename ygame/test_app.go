@@ -233,6 +233,13 @@ func (t *TestApplication) LevelTest() {
 	ycore.AddEntityAsInstance(w, ent3, ie1)
 	ycore.AddEntityAsInstance(w, ent3, ie2)
 	ycore.AddEntityAsInstance(w, ent3, ie3)
+	c := t.boxColider.ToOBB().(yphy.OrientedBox)
+	c.Body = ie1
+	ycore.AddRigidBody(w, ie1, c,
+		y3d.Vec3{},
+		y3d.Vec3{},
+		5,
+		yphy.CuboidTensor(5, t.boxColider.Local.GetHalfSize()))
 	t.boxEnt = ent3
 	t.CreateGroundPlane()
 }
@@ -460,7 +467,7 @@ func (t *TestApplication) AddSphere() {
 		w.AddComponent(ie1, ywd.InertiaTensorComponent, yphy.NewInertiaTensor(yphy.SphereTensor(
 			float32(1.0/2.0), c.Local.R,
 		)))
-		w.AddComponent(ie1, ywd.VelocityComponent, y3d.Smul(o.D, 1))
+		w.AddComponent(ie1, ywd.VelocityComponent, y3d.Smul(o.D, 2))
 		w.AddComponent(ie1, ywd.AngularVelocityComponent, y3d.ZEROV3)
 		w.AddComponent(ie1, ywd.InverseMassComponent, float32(1.0/2.0))
 		w.AddComponent(ie1, ywd.MoveComponent, &ycore.Move{})

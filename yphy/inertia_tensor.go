@@ -11,10 +11,16 @@ func (it *InertiaTensor) InverseTransform(v y3d.Vec3) y3d.Vec3 {
 	return it.World.MulVec3(v)
 }
 func NewInertiaTensor(tensor y3d.Mat3) InertiaTensor {
+	i := tensor.Inverse()
 	return InertiaTensor{
-		Local: tensor.Inverse(),
-		World: y3d.Identity3x3,
+		Local: i,
+		World: i,
 	}
+}
+
+func (it *InertiaTensor) GetInertialTensorWorld() y3d.Mat3 {
+	m := it.World
+	return m.Inverse()
 }
 
 //this transform should only orient the tensor
