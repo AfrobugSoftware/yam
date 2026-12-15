@@ -53,13 +53,13 @@ func NewSkeleton(id int, joints []*Joint) *Skeleton {
 		Id:     id,
 		Joints: joints,
 		JointP: make([]y3d.Mat4, len(joints)),
-		q:      make([]int, 0),
+		q:      make([]int, 0, len(joints)),
 	}
 
 	return s
 }
 
-func (s *Skeleton) Update() error {
+func (s *Skeleton) Update(sampler map[int]*Sampler) error {
 	s.q = s.q[:0]
 	for i, j := range s.Joints {
 		if j.Parent == -1 {
@@ -70,6 +70,12 @@ func (s *Skeleton) Update() error {
 		i := s.q[0]
 		s.q = s.q[1:]
 		s.q = append(s.q, s.Joints[i].Children...)
+		sampler, ok := sampler[s.Joints[i].Id]
+		if ok {
+			s.Joints[i].Local = y3d.TRS(sampler.OutTranslation, sampler.OutRotation, sampler.OutScale)
+		} else {
+			s.Joints[i].Local = y3d.Identity4x4
+		}
 		if s.Joints[i].Parent == -1 {
 			s.Joints[i].World = s.Joints[i].Local
 		} else {
@@ -129,6 +135,17 @@ type Sampler struct {
 	OutScale       y3d.Vec3
 }
 
+func (s *Sampler) Reset() {
+	s.rotation.PlaybackTime = 0
+	s.translation.PlaybackTime = 0
+	s.rotation.PlaybackTime = 0
+
+	//need a way to have defaults
+	s.OutRotation = y3d.IdenQuat()
+	s.OutTranslation = y3d.Vec3{}
+	s.OutScale = y3d.Vec3{X: 1, Y: 1, Z: 1}
+}
+
 func (s *Sampler) Update(delta float32) {
 	if s.Flag&SAMPLER_SCALE != 0 {
 		t, lastpos, nextpos := s.scale.GetT(delta, s.Repeat)
@@ -180,48 +197,70 @@ func (a *Animation) Play(delta float32) {
 	}
 }
 
-func (a *Animation) UpdateSkeleton(s *Skeleton) {
-	for i := range s.Joints {
-		sampler, ok := a.Samplers[s.Joints[i].Id]
-		if ok {
-			s.Joints[i].Local = y3d.TRS(sampler.OutTranslation, sampler.OutRotation, sampler.OutScale)
-		}
-	}
-
-}
-
-// smaplers get blended to product local coordinate systems
 func UpdateAnimation(w *ywd.World, delta float32) {
 	entites := w.Query(ywd.AnimationComponent)
 	var wg sync.WaitGroup
 	for _, e := range entites {
 		wg.Go(func() {
-			anims := w.GetComponent(e, ywd.AnimationComponent).(*Animator)
-			anim := anims.Animations[anims.Current]
-			anim.Play(delta)
-			if w.HasComponent(e, ywd.SkeletonComponent) {
-				s := w.GetComponent(e, ywd.SkeletonComponent).(*Skeleton)
-				anim.UpdateSkeleton(s)
-				err := s.Update()
-				if err != nil {
-					panic(err)
-				}
-				w.SetComponent(e, ywd.SkeletonComponent, s)
-			}
-			w.SetComponent(e, ywd.AnimationComponent, anims)
+			UpdateAnimationBleneded(w, e, delta)
 		})
 	}
 	wg.Wait()
 }
 
+func UpdateAnimationBleneded(w *ywd.World, e ywd.EntityId, delta float32) {
+	anims := w.GetComponent(e, ywd.AnimationComponent).(*Animator)
+	from, to := anims.Current, anims.Next
+	blendFactor := anims.BlendFactor
+	if from < 0 || to > len(anims.Animations) {
+		return //out of bounds
+	}
+	var sampler map[int]*Sampler
+	startAnim := anims.Animations[from]
+	startAnim.Play(delta)
+	if to != -1 {
+		sampler = map[int]*Sampler{}
+		endAnim := anims.Animations[to]
+		endAnim.Play(delta)
+		for i, s := range startAnim.Samplers {
+			s2, ok := endAnim.Samplers[i]
+			if ok {
+				outScale := y3d.Lerp(s.OutScale, s2.OutScale, blendFactor)
+				outTranslation := y3d.Lerp(s.OutTranslation, s2.OutTranslation, blendFactor)
+				outRotation := y3d.Slerp(s.OutRotation, s2.OutRotation, blendFactor)
+				sampler[i] = &Sampler{
+					OutScale:       outScale,
+					OutRotation:    outRotation,
+					OutTranslation: outTranslation,
+				}
+			}
+		}
+	} else {
+		sampler = startAnim.Samplers
+	}
+	if w.HasComponent(e, ywd.SkeletonComponent) {
+		s := w.GetComponent(e, ywd.SkeletonComponent).(*Skeleton)
+		err := s.Update(sampler)
+		if err != nil {
+			panic(err)
+		}
+		w.SetComponent(e, ywd.SkeletonComponent, s)
+	}
+	w.SetComponent(e, ywd.AnimationComponent, anims)
+}
+
 type Animator struct {
-	Animations []*Animation
-	Current    int
+	Animations  []*Animation
+	Current     int
+	Next        int
+	BlendFactor float32
 }
 
 func NewAnimator(animations []*Animation) *Animator {
 	return &Animator{
-		Animations: animations,
-		Current:    0,
+		Animations:  animations,
+		Current:     0,
+		Next:        -1,
+		BlendFactor: 0,
 	}
 }

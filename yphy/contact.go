@@ -195,7 +195,7 @@ func (p *Contact) DoPositionChange(ABody, BBody map[ywd.ComponentId]ywd.Componen
 	linearMove[CONTACT_A] = p.Penetration * linearInertia[CONTACT_A] * inverseInertia
 	angularMove[CONTACT_A] = p.Penetration * angularInertia[CONTACT_A] * inverseInertia
 	projection := p.RelativePosition[CONTACT_A]
-	projection = projection.AddScale(p.Normal, -y3d.Dot(p.RelativePosition[CONTACT_A], p.Normal)) // ?
+	projection = projection.AddScale(p.Normal, -y3d.Dot(p.RelativePosition[CONTACT_A], p.Normal)) // ? the lever arm
 	maxMagnitude := AngularLimitContant * projection.Length()
 	if angularMove[CONTACT_A] < -maxMagnitude {
 		totalMove := linearMove[CONTACT_A] + angularMove[CONTACT_A]
