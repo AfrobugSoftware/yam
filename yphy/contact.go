@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	VelocityLimit       float32 = 0.15 //
+	VelocityLimit       float32 = 0.5 //
 	AngularLimitContant float32 = 0.2
 	PositionIterations  int
 	VelocityIterations  int
@@ -48,19 +48,18 @@ func (p *Contact) GetContactVelocity(c ContactT, dt float32) y3d.Vec3 {
 	closingVelocity = p.Basis.TransformTranspose(closingVelocity)
 
 	accleratedVelocity := y3d.Smul(p.World.GetComponent(e, ywd.LastFrameAccelerationComponent).(y3d.Vec3), dt)
-	accleratedVelocity.X = 0
 	accleratedVelocity = p.Basis.TransformTranspose(accleratedVelocity)
+	accleratedVelocity.X = 0
 
 	return y3d.Add(closingVelocity, accleratedVelocity)
 }
 
 func (p *Contact) CalculateDesiredVelocityChange(dt float32) {
-	scaledContact := y3d.Smul(p.Normal, dt)
-	accleratedVelocity := y3d.Dot(p.World.GetComponent(p.A, ywd.LastFrameAccelerationComponent).(y3d.Vec3),
-		scaledContact)
+	acc := y3d.Smul(p.World.GetComponent(p.A, ywd.LastFrameAccelerationComponent).(y3d.Vec3), dt)
+	accleratedVelocity := y3d.Dot(acc, p.Normal)
 	if p.B != ywd.NullEntity {
-		accleratedVelocity -= y3d.Dot(p.World.GetComponent(p.B, ywd.LastFrameAccelerationComponent).(y3d.Vec3),
-			scaledContact)
+		acc := y3d.Smul(p.World.GetComponent(p.B, ywd.LastFrameAccelerationComponent).(y3d.Vec3), dt)
+		accleratedVelocity -= y3d.Dot(acc, p.Normal)
 	}
 
 	thisResistution := p.CoefficentOfRestitution
@@ -145,10 +144,8 @@ func (p *Contact) DoVelocityChange(ABody,
 	rotation[CONTACT_A] = ATensorWorld.MulVec3(impulseTorque)
 	velocity[CONTACT_A] = y3d.Smul(impulse, ABody[ywd.InverseMassComponent].(float32))
 
-	w.SetComponent(p.A, ywd.VelocityComponent,
-		y3d.Add(ABody[ywd.VelocityComponent].(y3d.Vec3), velocity[CONTACT_A]))
-	w.SetComponent(p.A, ywd.AngularVelocityComponent,
-		y3d.Add(ABody[ywd.AngularVelocityComponent].(y3d.Vec3), rotation[CONTACT_A]))
+	w.SetComponent(p.A, ywd.VelocityComponent, y3d.Add(ABody[ywd.VelocityComponent].(y3d.Vec3), velocity[CONTACT_A]))
+	w.SetComponent(p.A, ywd.AngularVelocityComponent, y3d.Add(ABody[ywd.AngularVelocityComponent].(y3d.Vec3), rotation[CONTACT_A]))
 	if BBody != nil {
 		impulse = y3d.Smul(impulse, -1)
 		BTensor := BBody[ywd.InertiaTensorComponent].(InertiaTensor)
@@ -159,10 +156,8 @@ func (p *Contact) DoVelocityChange(ABody,
 		velocity[CONTACT_B] = y3d.Smul(impulse, BBody[ywd.InverseMassComponent].(float32))
 		rotation[CONTACT_B] = BTensorWorld.MulVec3(impulseTorque)
 
-		w.SetComponent(p.B, ywd.VelocityComponent,
-			y3d.Add(BBody[ywd.VelocityComponent].(y3d.Vec3), velocity[CONTACT_B]))
-		w.SetComponent(p.B, ywd.AngularVelocityComponent,
-			y3d.Add(BBody[ywd.AngularVelocityComponent].(y3d.Vec3), rotation[CONTACT_B]))
+		w.SetComponent(p.B, ywd.VelocityComponent, y3d.Add(BBody[ywd.VelocityComponent].(y3d.Vec3), velocity[CONTACT_B]))
+		w.SetComponent(p.B, ywd.AngularVelocityComponent, y3d.Add(BBody[ywd.AngularVelocityComponent].(y3d.Vec3), rotation[CONTACT_B]))
 	}
 	return
 }
@@ -234,7 +229,6 @@ func (p *Contact) DoPositionChange(ABody, BBody map[ywd.ComponentId]ywd.Componen
 	}
 	orientation := ABody[ywd.OrientationComponent].(y3d.Quaternion)
 	orientation = orientation.AddScale(angularChange[CONTACT_A], 1.0)
-	orientation = orientation.Unit()
 	w.SetComponent(p.A, ywd.OrientationComponent, orientation)
 
 	if BBody != nil {
@@ -401,7 +395,7 @@ func NewContactQueue(w *ywd.World) *ContactQueue {
 		World:       w,
 		contacts:    make([]Contact, 0),
 		Restitution: 0.5,
-		Friction:    0.05,
+		Friction:    0.09,
 	}
 }
 
@@ -558,12 +552,12 @@ func (cq *ContactQueue) ResolveContacts(dt float32) {
 	cq.mu.Lock()
 	defer cq.mu.Unlock()
 
-	PositionIterations = len(cq.contacts) * 2
-	VelocityIterations = len(cq.contacts) * 2
+	PositionIterations = len(cq.contacts) * 4
+	VelocityIterations = len(cq.contacts) * 4
 
 	cq.PrepareContacts(dt)
-	cq.AdjustPosition(dt)
 	cq.AdjustVelocity(dt)
+	cq.AdjustPosition(dt)
 
 	cq.contacts = cq.contacts[:0]
 }

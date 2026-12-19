@@ -90,14 +90,14 @@ func (g *Engine) Update(dt float64) {
 	g.ForceRegistry.Update(g.RenderManager.World, float32(dt))
 	ycore.UpdateMovement(g.RenderManager.World, float32(dt))
 	//	ycore.UpdateGS(g.RenderManager.World) //this should replace UpdateTransform
+
+	ycore.UpdateBVH(g.RenderManager.World, g.RenderManager.BvhTree)
 	ycore.UpdateTranform(g.RenderManager.World)
 	ycore.UpdateColliders(g.RenderManager.World)
 	ycore.UpdateAnimation(g.RenderManager.World, float32(dt))
-
-	ycore.UpdateBVH(g.RenderManager.World, g.RenderManager.BvhTree)
+	yphy.IntegrateRigidBodies(g.RenderManager.World, float32(dt))
 	ycore.GetContacts(g.ContactQueue, g.RenderManager.BvhTree, g.RenderManager.World)
 	g.ContactQueue.ResolveContacts(float32(dt))
-	yphy.IntegrateRigidBodies(g.RenderManager.World, float32(dt))
 	ycore.RemoveFromWorld(g.RenderManager.World)
 }
 

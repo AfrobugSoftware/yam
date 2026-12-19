@@ -51,10 +51,15 @@ func IntegrateRigidBodies(w *ywd.World, dt float32) {
 		ywd.TorqueComponent,
 		ywd.InertiaTensorComponent,
 		ywd.LastFrameAccelerationComponent,
+		ywd.SleepStateComponent,
 	)
 	var wg sync.WaitGroup
 	for _, e := range entites {
 		wg.Go(func() {
+			sleep := w.GetComponent(e, ywd.SleepStateComponent).(SleepState)
+			if !sleep.IsAwake {
+				return
+			}
 			position := w.GetComponent(e, ywd.PositionComponent).(y3d.Vec3)
 			orientation := w.GetComponent(e, ywd.OrientationComponent).(y3d.Quaternion)
 			velocity := w.GetComponent(e, ywd.VelocityComponent).(y3d.Vec3)
@@ -70,10 +75,11 @@ func IntegrateRigidBodies(w *ywd.World, dt float32) {
 
 			retAcc := accleration
 			retAcc = retAcc.AddScale(force, inverseMass)
-			velocity = velocity.AddScale(retAcc, dt)
-			velocity = y3d.Smul(velocity, float32(math.Pow(float64(0.99), float64(dt))))
 
+			velocity = velocity.AddScale(retAcc, dt)
 			angularVelocity = angularVelocity.AddScale(angularAcceleration, dt)
+
+			velocity = y3d.Smul(velocity, float32(math.Pow(float64(0.99), float64(dt))))
 			angularVelocity = y3d.Smul(angularVelocity, float32(math.Pow(float64(0.99), float64(dt))))
 
 			position = position.AddScale(velocity, dt)

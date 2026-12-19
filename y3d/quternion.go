@@ -177,11 +177,11 @@ func (qin Quaternion) ToMat4() Mat4 {
 // would this still be a unit quternion ?
 func (q Quaternion) AddScale(v Vec3, s float32) Quaternion {
 	q1 := Quaternion{0, v.X * s, v.Y * s, v.Z * s}
-	q = ProdQuaternion(q, q1)
-	q.W += q.W * 0.5
-	q.X += q.X * 0.5
-	q.Y += q.Y * 0.5
-	q.Z += q.Z * 0.5
+	q2 := ProdQuaternion(q1, q)
+	q.W += q2.W * 0.5
+	q.X += q2.X * 0.5
+	q.Y += q2.Y * 0.5
+	q.Z += q2.Z * 0.5
 
 	return q
 }

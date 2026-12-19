@@ -988,7 +988,7 @@ func (r *RenderManager) Resize() {
 
 // might move from here
 func (r *RenderManager) HighlightPickedEntity() {
-	if r.PickedEntity == ywd.NullEntity {
+	if !r.World.IsEntity(r.PickedEntity) {
 		return
 	}
 

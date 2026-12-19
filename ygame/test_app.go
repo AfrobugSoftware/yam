@@ -233,7 +233,8 @@ func (t *TestApplication) LevelTest() {
 	ycore.AddEntityAsInstance(w, ent3, ie1)
 	ycore.AddEntityAsInstance(w, ent3, ie2)
 	ycore.AddEntityAsInstance(w, ent3, ie3)
-	c := t.boxColider.ToOBB().(yphy.OrientedBox)
+	cb := yphy.BoundBox(48, 0, v2, i2)
+	c := cb.ToOBB().(yphy.OrientedBox)
 	c.Body = ie1
 	ycore.AddRigidBody(w, ie1, c,
 		y3d.Vec3{},
@@ -408,6 +409,7 @@ func (t *TestApplication) CreateGroundPlane() {
 	if err != nil {
 		panic(err)
 	}
+	w.AddComponent(ie1, ywd.SleepStateComponent, yphy.NewSleepState())
 	w.AddComponent(ie1, ywd.MoveComponent, &ycore.Move{})
 	w.AddComponent(ie1, ywd.TransformComponent, y3d.NewTransform())
 	w.AddComponent(ie1, ywd.PositionComponent, y3d.Vec3{Y: 1})
@@ -444,6 +446,7 @@ func (t *TestApplication) AddBox() {
 			Y: -1.0,
 			Z: 0.0,
 		})
+		w.AddComponent(ie1, ywd.SleepStateComponent, yphy.NewSleepState())
 		w.AddComponent(ie1, ywd.ForceComponent, y3d.Vec3{})
 		w.AddComponent(ie1, ywd.LastFrameAccelerationComponent, y3d.Vec3{})
 	}
@@ -467,6 +470,7 @@ func (t *TestApplication) AddSphere() {
 		w.AddComponent(ie1, ywd.InertiaTensorComponent, yphy.NewInertiaTensor(yphy.SphereTensor(
 			float32(1.0/2.0), c.Local.R,
 		)))
+		w.AddComponent(ie1, ywd.SleepStateComponent, yphy.NewSleepState())
 		w.AddComponent(ie1, ywd.VelocityComponent, y3d.Vec3{})
 		w.AddComponent(ie1, ywd.AngularVelocityComponent, y3d.ZEROV3)
 		w.AddComponent(ie1, ywd.InverseMassComponent, float32(1.0/2.0))
@@ -509,6 +513,7 @@ func (t *TestApplication) ShotBullet() {
 			Y: -1.0,
 			Z: 0.0,
 		})
+		w.AddComponent(ie1, ywd.SleepStateComponent, yphy.NewSleepState())
 		w.AddComponent(ie1, ywd.ForceComponent, y3d.Vec3{})
 		w.AddComponent(ie1, ywd.TorqueComponent, y3d.Vec3{})
 		w.AddComponent(ie1, ywd.LastFrameAccelerationComponent, y3d.Vec3{})
@@ -617,7 +622,8 @@ func (t *TestApplication) UpdateCamera() {
 
 // editor variables
 var (
-	directionalLight bool
+	directionalLight     bool
+	friction, resitution float32 = 0.5, 0.5
 )
 
 func (t *TestApplication) EditorFrame() {
@@ -638,6 +644,12 @@ func (t *TestApplication) EditorFrame() {
 	if imgui.Button("BVH tree") {
 		t.engine.RenderManager.DrawBoundingTree = !t.engine.RenderManager.DrawBoundingTree
 	}
+
+	imgui.SliderFloat("Friction", &friction, 0, 1)
+	imgui.SliderFloat("Resitution", &resitution, 0, 1)
+	t.engine.ContactQueue.Friction = friction
+	t.engine.ContactQueue.Restitution = resitution
+
 	imgui.End()
 
 	if t.pickedEntity != ywd.NullEntity {

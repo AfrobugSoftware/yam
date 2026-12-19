@@ -259,7 +259,9 @@ func (w *World) NewEntity() EntityId {
 func (w *World) IsEntity(e EntityId) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-
+	if e == NullEntity {
+		return false
+	}
 	_, s := w.entities[e]
 	return s
 }
